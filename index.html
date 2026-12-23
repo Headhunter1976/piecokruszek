@@ -140,7 +140,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
   var MANIFEST_URL = "assets/manifest.json";
   var BOT_APP_LINK = "https://t.me/PiecOkruszekBot/play";
   var SAVE_KEY = "piec_okruszek_save";
-  var VERSION = "1.3";
+  var VERSION = "1.4";
   var SAVE_SCHEMA = 1;
   var PALETTE_IDS = Object.keys(PALETTES);
 
@@ -247,6 +247,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
     bake: { vigor: -20, acidity: 5 },
     bakeSoot: 12,
     bakeCooling: 15,
+    sweepCooling: 40,
     maxBurn: 180,
     sootWarning: 70,
     grainPeakHours: 48,
@@ -365,7 +366,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
   }
   function sweep(s) {
     if (s.stove.soot < 1) return refuse("Piec jest czysty");
-    if (isBurning(s)) return refuse("Piec się jeszcze pali");
+    if (isBurning(s)) s.stove.temp = Math.max(20, s.stove.temp - BALANCE.sweepCooling);
     s.stove.soot = 0;
     touch(s);
     return { ok: true, text: "Komin czysty" };
@@ -834,6 +835,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
   };
   var SHELF_SIZE = 12;
   var MIN_TEMP = 100;
+  var HEAT_TOLERANCE = 10;
   var RUINED_BELOW = 25;
   var STARTER_POINTS = { peak: 30, calm: 20, hungry: 8, sour: 8 };
   function heatCheck(state, id) {
@@ -846,7 +848,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
     if (state.shelf.length >= SHELF_SIZE) return "Półka jest pełna";
     if (isAsleep(state)) return "Zakwas śpi, nakarm go";
     if (status(state) === "dirty") return "Najpierw oczyść słoik";
-    if (id === "crumb" && state.stock.flour >= 2) return "Masz mąkę na Żytni";
+    if (id === "crumb" && state.stock.flour >= 2) return "Tylko gdy brak mąki";
     if (Object.entries(needs).some(([key, n]) => state.stock[key] < n)) return "Brakuje składników";
     if (state.stove.temp < MIN_TEMP) return state.stove.burnMin > 0 ? "Piec się nagrzewa" : "Rozpal w piecu";
     return null;
@@ -857,12 +859,12 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
     const off = heat < 0 ? low - state.stove.temp : heat > 0 ? state.stove.temp - high : 0;
     const mood = status(state);
     let quality = STARTER_POINTS[mood] ?? 8;
-    quality += off === 0 ? 25 : off <= 20 ? 12 : 0;
+    quality += off === 0 ? 25 : off <= HEAT_TOLERANCE ? 18 : off <= 20 ? 12 : 0;
     for (const s of scores) quality += { perfect: 15, good: 10, miss: 0 }[s.grade];
     const [steam, turn, out] = scores;
     const flaws = [];
-    if (heat < 0 || out.grade === "miss" && !out.late) flaws.push("raw");
-    if (heat > 0 || out.grade === "miss" && out.late) flaws.push("burnt");
+    if (heat < 0 && off > HEAT_TOLERANCE || out.grade === "miss" && !out.late) flaws.push("raw");
+    if (heat > 0 && off > HEAT_TOLERANCE || out.grade === "miss" && out.late) flaws.push("burnt");
     if (steam.grade === "miss") flaws.push("cracked");
     if (turn.grade === "miss") flaws.push("crooked");
     if (mood === "sour") flaws.push("sour");
@@ -914,13 +916,14 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
   }
   function demand(day) {
     const random = dailyRandom(day, 1);
-    const ids = Object.keys(RECIPES);
+    const ids = Object.keys(RECIPES).filter((id) => id !== "crumb");
     const hit = Math.floor(random() * ids.length);
     const low = (hit + 1 + Math.floor(random() * (ids.length - 1))) % ids.length;
-    return Object.fromEntries(ids.map((id, i) => {
+    const result = Object.fromEntries(ids.map((id, i) => {
       const usual = (Math.floor(random() * 7) - 3) * 5;
       return [id, i === hit ? 50 : i === low ? -30 : usual];
     }));
+    return { ...result, crumb: 0 };
   }
   function openMarket(state, day = dayNumber()) {
     if (state.market.day !== day) state.market = { day, sold: {}, bartered: [] };
@@ -1112,7 +1115,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
     if (game.bake) return { A: "", B: "Teraz!", C: "" };
     if (PICKERS[game.view]) return { A: "Dalej", B: PICKERS[game.view].verb, C: "Wróć" };
     if (game.view === "graft") return { A: "Nie teraz", B: "Przyjmij", C: "Nie teraz" };
-    if (game.view === "recipe") return { A: "Wróć", B: "Piecz", C: "Wróć" };
+    if (game.view === "recipe") return { A: "Wróć", B: whyNotBake(game.state, game.recipe) ? "Nie teraz" : "Piecz", C: "Wróć" };
     if (game.view) {
       const sow = game.view === "grain" && grainReady(game.state);
       return { A: "Wróć", B: sow ? sowArmed ? "Na pewno?" : "Zasiej" : "Wróć", C: "Wróć" };
@@ -1324,7 +1327,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
       title: isBurning(s) ? "Piec grzeje" : "Piec wygasł",
       rows: [
         ["Temperatura", `${Math.round(s.stove.temp)}°C`],
-        ["Ogień jeszcze", isBurning(s) ? formatTime(Math.ceil(s.stove.burnMin) * 6e4) : "nie płonie"],
+        ["Ogień", isBurning(s) ? formatTime(Math.ceil(s.stove.burnMin) * 6e4) : "nie płonie"],
         ["Sadza", s.stove.soot],
         s.stove.soot >= BALANCE.sootWarning ? "Pora usunąć sadzę" : "Komin ma dobry ciąg"
       ]
@@ -1412,7 +1415,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
       title: "Witaj!",
       rows: [
         ["Bez Ciebie", formatTime(away)],
-        ["Zakwas", STATUS[status(s)].name],
+        ["Stan", STATUS[status(s)].name],
         ["Piec", isBurning(s) ? "grzeje" : "wygasł"],
         advice(s)
       ]
