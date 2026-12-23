@@ -138,9 +138,9 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
     thermos: { name: "Nocny Termos", tones: ["#1C2520", "#2A3830", "#8FC99E"] }
   };
   var MANIFEST_URL = "assets/manifest.json";
-  var BOT_APP_LINK = "";
+  var BOT_APP_LINK = "https://t.me/PiecOkruszekBot/play";
   var SAVE_KEY = "piec_okruszek_save";
-  var VERSION = "1.2";
+  var VERSION = "1.3";
   var SAVE_SCHEMA = 1;
   var PALETTE_IDS = Object.keys(PALETTES);
 
@@ -1635,7 +1635,7 @@ window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"
     ctx3.fillRect(0, 0, 40, 40);
     drawSprite(ctx3, "lcd_sourdough_32x32_4f", 2, 4, 4, palette);
     el("share-code").textContent = code;
-    el("share-info").textContent = "Znajomy wpisuje ten kod w grze: Matka, Przyjmij szczepkę. Możesz go wysłać dowolnej liczbie osób.";
+    el("share-info").textContent = link ? "Znajomy dotknie linku i od razu dostanie prezent w grze. Możesz go wysłać dowolnej liczbie osób." : "Znajomy wpisuje ten kod w grze: Matka, Przyjmij szczepkę. Możesz go wysłać dowolnej liczbie osób.";
     el("share-send").onclick = async () => {
       if (tg.inTelegram && link && tg.shareLink(link, text)) return;
       if (navigator.share) {
