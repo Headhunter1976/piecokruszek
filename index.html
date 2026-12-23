@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Piec i Okruszek</title>
+  <style>
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: #C8D1C0; color: #1F3A31;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Obudowa jak szkliwiony zielony kafel. */
+.device {
+  width: 100%; max-width: 440px; padding: 18px 12px 24px; border-radius: 36px 36px 64px 64px;
+  background: #2E5E4F; color: #F3E9D2;
+  box-shadow: inset 0 3px 0 #5C8A78, inset 0 -8px 0 #214539;
+}
+h1 { margin: 0 0 12px; text-align: center; font-size: 17px; font-weight: 700; }
+.bezel { display: flex; justify-content: center; padding: 8px; border-radius: 14px; background: #17302A; }
+#lcd { display: block; width: 256px; height: 192px; image-rendering: crisp-edges; image-rendering: pixelated; }
+.buttons { display: flex; justify-content: space-between; margin-top: 22px; }
+.buttons button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+  touch-action: manipulation;
+}
+.buttons b {
+  display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%;
+  background: #F3E9D2; color: #2E5E4F; font-size: 22px; box-shadow: 0 6px 0 #B9A67C;
+}
+.buttons button.down b { transform: translateY(5px); box-shadow: 0 1px 0 #B9A67C; }
+.buttons button:focus { outline: none; }
+.buttons button:focus-visible b { outline: 3px solid #F2B84B; outline-offset: 3px; }
+#boot { max-width: 420px; text-align: center; }
+@media (max-height: 560px) {
+  .buttons { margin-top: 12px; } .buttons b { width: 54px; height: 54px; } .device { padding: 10px 14px 16px; }
+}
+
+dialog {
+  width: min(340px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 24px;
+  background: #F3E9D2; color: #1F3A31; box-shadow: inset 0 -6px 0 #B9A67C;
+}
+dialog::backdrop { background: rgb(23 48 42 / .7); }
+dialog h2 { margin: 0 0 12px; font-size: 18px; }
+dialog p { margin: 10px 0; font-weight: 500; }
+#share-jar { display: block; width: 160px; height: 160px; margin: 0 auto; border-radius: 12px; image-rendering: pixelated; }
+.code { text-align: center; font: 700 22px/1.2 ui-monospace, Menlo, Consolas, monospace; -webkit-user-select: all; user-select: all; }
+#code-input {
+  width: 100%; margin-top: 8px; padding: 12px; border: 2px solid #2E5E4F; border-radius: 12px;
+  background: #FFF; color: inherit; font: 600 16px ui-monospace, Menlo, Consolas, monospace; -webkit-user-select: text; user-select: text;
+}
+#code-error { min-height: 1.3em; color: #9A2F1C; }
+.row { display: flex; gap: 8px; margin-top: 14px; }
+.row button {
+  flex: 1; min-height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: #2E5E4F; color: #F3E9D2; font: inherit; cursor: pointer;
+}
+.row button[data-close] { background: #D8CAA5; color: #1F3A31; }
+.row button:focus-visible, #code-input:focus-visible { outline: 3px solid #F2B84B; outline-offset: 2px; }
+
+/* Samouczek */
+body.coaching { justify-content: flex-start; }
+.coaching h1 { display: none; }                       /* więcej miejsca na kartę */
+.coaching .device { padding: 12px 12px 16px; }
+.coaching .buttons { margin-top: 14px; }
+.coach-guide .bezel { position: relative; z-index: 11; }
+@media (max-height: 660px) { .coaching .buttons b { width: 54px; height: 54px; } }
+#coach { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+#coach[hidden], #coach [hidden] { display: none; }
+.ch-b { position: fixed; background: rgb(15 32 27 / .72); pointer-events: auto; }
+.ch-ring { position: fixed; border: 3px solid #F2B84B; border-radius: 12px; animation: ch-pulse 1.1s ease-in-out infinite; }
+.ch-ring.round { border-radius: 50%; }
+@keyframes ch-pulse { 50% { box-shadow: 0 0 0 7px rgb(242 184 75 / .35); } }
+.ch-tip {
+  position: fixed; padding: 14px 16px 16px; border-radius: 20px; pointer-events: auto;
+  background: #F3E9D2; color: #1F3A31; box-shadow: inset 0 -5px 0 #B9A67C;
+}
+.ch-arrow { position: absolute; top: -9px; width: 18px; height: 18px; background: #F3E9D2; transform: rotate(45deg); }
+.ch-step { position: relative; font-size: 12px; color: #5B6A5C; }
+.ch-txt { margin: 4px 0 0; font-size: 15px; line-height: 1.4; font-weight: 500; }
+.ch-do { margin: 6px 0 0; font-size: 15px; font-weight: 800; }
+.ch-do:empty { display: none; }
+.ch-btns { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.ch-btns button { min-height: 44px; border: 0; border-radius: 12px; font: inherit; cursor: pointer; }
+.ch-skip { padding: 0 4px; background: none; color: #4A5C4F; text-decoration: underline; }
+.ch-next { margin-left: auto; padding: 0 24px; background: #2E5E4F; color: #F3E9D2; }
+.ch-btns button:focus-visible { outline: 3px solid #F2B84B; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ch-ring { animation: none; } }
+</style>
+</head>
+<body>
+  <main class="device">
+    <h1>Piec i Okruszek</h1>
+    <div class="bezel"><canvas id="lcd" width="128" height="96" role="img" aria-label="Ekran gry"></canvas></div>
+    <div class="buttons">
+      <button type="button" data-btn="A"><b>A</b><span></span></button>
+      <button type="button" data-btn="B"><b>B</b><span></span></button>
+      <button type="button" data-btn="C"><b>C</b><span></span></button>
+    </div>
+  </main>
+  <dialog id="share">
+    <h2>Szczepka zakwasu</h2>
+    <canvas id="share-jar" width="40" height="40"></canvas>
+    <p id="share-code" class="code"></p>
+    <p id="share-info"></p>
+    <div class="row">
+      <button type="button" id="share-send">Wyślij</button>
+      <button type="button" id="share-copy">Kopiuj</button>
+      <button type="button" data-close>Zamknij</button>
+    </div>
+  </dialog>
+  <dialog id="code">
+    <form id="code-form">
+      <h2>Przyjmij szczepkę</h2>
+      <label for="code-input">Wklej kod albo całą wiadomość od znajomego</label>
+      <input id="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OKR-">
+      <p id="code-error" role="alert"></p>
+      <div class="row">
+        <button type="submit">Dalej</button>
+        <button type="button" data-close>Anuluj</button>
+      </div>
+    </form>
+  </dialog>
+  <p id="boot">Wczytuję grę. Jeśli ten napis nie znika, otwórz plik PiecOkruszek-single.html.</p>
+  <script>
+window.__PIEC_BUNDLE__={"manifest":{"version":6,"basePalette":"egg","sprites":{"lcd_bg_kitchen_128x64_1f":{"file":"sprites/lcd_bg_kitchen_128x64_1f.png","w":128,"h":64,"frames":1,"cutout":false,"names":["izba"],"label":"kuchnia"},"lcd_sourdough_32x32_4f":{"file":"sprites/lcd_sourdough_32x32_4f.png","w":32,"h":32,"frames":4,"cutout":true,"fps":3,"names":["spokoj","babel","wzrost","opad"],"label":"słoik"},"lcd_sourdough_states_32x32_4f":{"file":"sprites/lcd_sourdough_states_32x32_4f.png","w":32,"h":32,"frames":4,"cutout":true,"names":["glodny","przekwaszony","zanieczyszczony","uspiony"]},"lcd_stove_40x60_2f":{"file":"sprites/lcd_stove_40x60_2f.png","w":40,"h":60,"frames":2,"cutout":true,"names":["zimny","rozpalony"],"label":"piec"},"lcd_bread_44x36_5f":{"file":"sprites/lcd_bread_44x36_5f.png","w":44,"h":36,"frames":5,"cutout":true,"names":["zytni","orkiszowy","miodowy","targowy","okruszek"]},"lcd_bake_16x16_3f":{"file":"sprites/lcd_bake_16x16_3f.png","w":16,"h":16,"frames":3,"cutout":true,"names":["para","obrot","lopata"]},"lcd_menu_16x16_6f":{"file":"sprites/lcd_menu_16x16_6f.png","w":16,"h":16,"frames":6,"cutout":true,"names":["opieka","piec","wypiek","targ","matka","ustawienia"]},"lcd_status_12x12_4f":{"file":"sprites/lcd_status_12x12_4f.png","w":12,"h":12,"frames":4,"cutout":true,"names":["szelag","opal","sadza","uwaga"]}}},"files":{"sprites/lcd_bg_kitchen_128x64_1f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAIAAABdtOgoAAAEwUlEQVR4Xu2cy5HbMAxA15mUoHNOaSDNuAHf9pwdlZBo9r6XjO8Z15CSWERGgQeGQAIEf9YnfIdMVpYoEn+RlE4/fn9/yWUYhtxLD4VzLns8n/Ou7KJ3zqEQ8D8ZmrAqoKnEYTB0SDsFpJSkBqsCkhrNANqHf5myV1GMf1PpSKFkNAVQQVSXAvY76lvRE1rg35Qd8eOPjqQnUQFNhx209FSkIWXQdLCAFJ3CCkjqUIZzQMTPkBTjOt3G91e7MyH07tfpdhnPliFPbx/Ywvj+Wt7/lxdzDlCwdL0R4/srFUoeVIXViVon94AVpZkBGPJlPF+nW/ByMG1JScqFQcDqac0W9YlgLqH+t1CAIv3qiqnYIAQiX2QgnentQ/nVDm3HOSfdVAdGTSPwQgGKv0RdaRV8LTbtZzBvXcYzjF3SdBDUAQ9BwXsA9KeK9puKUkE1lb6PIiuExqvg+Q8FrCjTJKR+tpA+Sx4s08Cf9GC0ImDB0DlnDUEbJ0n6xpOntw/I0qzSVYwai31/dkiqBe4KwOSwcUFL2N3XKH0ArDtq10Yu45neHSKSdS7oGCRJHw0f1IDJFhRD/5TAC4Png9F88ie/DozdUQA8P/WJgUKl73fgCB5wGc9KlCh8Wvbn4OBexgkM1FywYv4vQpClWIwSFLfFnxQ9weWzB/hd9LP5ltGfhPVfWcEeHCarHdGooxnFMmE3K0DSpEXDuwOLSNZz+2Cx8I9eYnG+z9FWdgE+HusrDXTdLQ+abKJzD1HZOufmKugwoMW5f9Bx+UfKgbo+ox26gHGEKoiVjEGixmgBzB9zAMQiS6BXwt1xPABsHAkKFENQnuWCrKW1hzyOowAGFTHVSp7oAfQAfDDOi0K0D/tWQHCG3J/XokcKYxGLP9fpVtjgEXKAPk+gPycnQcM9LHaW+BNwontD6SRqoWKfAAy+PCLDtFrSeDEWJV0V1Nbp15+fTxBWdfJEgNCHWCztk+qZ6GOwkV2GIFgqgRFmBwG8EJpK9aQk25eYV8RqafKZFE5wbodhGOapCMtG1K1hWQ/ZMjhlEvaAKv7VlO33UAfnm/f9HHAAugLWZM4BfiGxr9WYLWOp0BYLMsH3njrZ0EQVrDbv6wEWRXUKkRblew5YmYUC9l7b7YvHxqySB/pONhD5Hx7QYtW0g/gLRPBTD0FPQgrvfHs6dKcng2ykfUcS1nfEOkb8BVGKX/H3MnRlFgroebgpkXfEOu1Q5hoCIQj9QLmsY0cXo7gmfJhv+KyF0XxPX799WauLnfkFjdTFVX8N2d8RvseFfoY0exz8nhT9+gCuphjNa7Exq/N8xO8FoQlIrzzUMvNa7aRScl9JJvSra8YcEFYAe5OEbYLUH/Z89O4q0x4lMoqSNN3CehK8lr524b+QLdFD0Mrc3xGjU0hJpgE0NVWJtW5aOFnJZuvEb0X4IUxSzJMFoQQ0Cs1hwcotamfBkCJtGWFvKijSYwGc745m+tF7WVH0TF6WuFDx7hkk3Z3qEmMG/KfngJW57wvys7a0aRf7G3XhTcVuneD25CojhUbomy/0yOODTVSatOjMKL/0HCV5btSjoyfY8ZvyrU1JeOxG7Ew9hrOTh2FY5ICKgwzSuv0VMZYGPn8Bu9hlNojIDMAAAAAASUVORK5CYII=","sprites/lcd_sourdough_32x32_4f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAAgCAIAAABVQOdyAAACsElEQVR4Xu2azXHcMAyF6UxKYG1pIDffPdtCNL77ktkGtoaUxCI8E3gQCATAR4qyM7v8TvYKeuI+kOCP9un3n1/JYXt58y4pLq/PYKRk6aeUvpvGkTW4rSs+JvDnqR4B28sbbj1RSkkpXbcbcuPSl9gjQNpak3Mmx3PO7P4AJPLg+lECyF/PI/58OA1LPyWrBKXUV9NLKdftdt6ccd/69hwwUE8IcA5Y+syuBKnJupQiq4T6l4PlXfFyaOnX/vwbAWpx0nSfOjvfxX9QxaiHwtInT5Q/35Bplhc8Csonvp+SqBnYnJAfQT8qQeys6s7S8cvrRwmSmfBmAjUAl/5uFUQlQpr78/KD+iwtchj6/LrdZAD/nXM2t1pLnwxU/nzMAeSOtzMy4QTITJjP4Kli6df+GHNA/ovtugX3fZClL4l2wjG9vvcyRV8VTwVdnfKgGlDWTkBXrRjgbH1vejfhYNCyI8dfNeMjYApxDyVwX1gN2ZAzHNyVNuJ4+40EyO55/AE1fLbTe3TRzETtOzLUeMID0za3/fYI6OpK+BDukj3YQ+WBeQwnSR2z15zR/l0CzniA5HN6KIEv5Mh3dj/gjPbvEnDGAzx6e6h864CbC4LngJnVfncSnvUAD9xEPLKm+fqTA3qfgsfHkdFhHG2ag7M2utq7sZIg+m4OW9SHH4pmwCfgjoA7gCpqsLZpBsQ0l63NAPdnKUy8MouvIpykr15mEOoQF2leTPPrNwNS8kuQWU/rbzKGuTxng4KihwAuaaYz1v6OEsSH1UhiA9ggNTvN0ucljWrDLH2PMf2OBIAb1yaeQbP0g03Awa7TZEC/LwEeyI5fgq/hiF79Xr5Q330pj6DazbYGb8QQWeYR9He/C0KWTQHN25sBMc3bmwH/ob7xw6zhHzrgFXBsnXOX+u+crpUSsi+nRAAAAABJRU5ErkJggg==","sprites/lcd_sourdough_states_32x32_4f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAAgCAIAAABVQOdyAAADJElEQVR4Xu1ayXHjMBCEtzYExOYE9NNfxRSWpb8+W0pAMTgkBrFlj7c9BOYCKKpcFvpli4Mm2XPh4Mvftz9JwXy6aJcKTOdj0JJj8KeUfovCkTRxWYe9DUOflzoD5tMlLj1hWZaU0nW+RQYOfg45A7isNXLOpHjOGep3gEienN9yAOmraYTfu90w+FOSSlBKbTV9WZbrfNuvZ/xsfrkHdNQTQrAHDH5gVYKKZr0sC68Sxb8w5qPs6dDgr/X5yoBicuKqT8GOUfiDKkadCoOfNCn0+RVps5jwFCB/xtdTHEUHFhvyM/BbJQjKFuHMFZ/OnyWIe0LrBEUCDv7VLIhKBBf3ML1SzNIkB6Dfr/ONG+DvnLO41Br8JGChz2cPIHW0lZEIOIB7QrwHWsXgr/URekD+gKy6BMR+EIOfQ23CLlp1b8WT8MtbEU21ogPgR3ep5TYuuXjY82+HtRe0N/hyoZ7LYio1ny7d2VBMH+5SQu8LwQEPCB+uC634xJkrFoNkH3QD9o5at0bi/PDBdgc/NAPwuFxud0+UpwK9ubbOEPmxYV7fiEItzl/rrj0JB5JbdLDjgO0e5qgfN5JtEM59W41fSyD8Trdw+TUH27AdLDug6U62hzXwIx0b9eFPZJbMR1Ho1aMQkqh19lPtEUArBzTpDtge1hARkRC3JNQiagytzBy2qzTLetTKAXt42IC9d02I2BRvywsL9j/E8mJftRF3nm2pLsSWD9Cq1QZZIvoiZZ0wnY/F7lMBEgi7uI4k/9PlML0epq+ybnwDQHd3S78G1F5tP9g1UD9LQeI3HbC0wo1uuIcEDbqWR9x+GUABZL+Ca5DShq2IbkBHRDdKDT8AwLtN5yOpH896gKJbi3H7agT8FUS4Bs401E7PjuQlHevTTVQDLWab1I93SFTOjm5/FzQsxIpzmL7bi7HMI3F7VGIljE5AKCo1oofb970U4BbVGlEHFM2qPuCNP3pTLPMIDSLn9z5cR7SWr7DfDu0WRvdSD+UjKHihrHEiFqEFnoF/9V2QdkgbhDvcNbDhDncNviG/8GFW94cO8Z6sTZxt/Ej+f8CjCiOPvb3FAAAAAElFTkSuQmCC","sprites/lcd_stove_40x60_2f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAIAAAB+RarbAAADtUlEQVR4XuVay63bMBCUH1ICzzmlgTTjBnzz3VALEXT3JXADriElsYjA2WC1j0vuDilKfrDnZEgkh8Plfkj58PvPr+Gd8PFOYh94WcExxqwtX1ZwCOEtBJcMy3hZC5fwrfimFdPlqruO87l1PBQgb2cLZ1mHofi8F3De/hY+jUct4zbde2krAeTtL3gHbVmAvIfuldZ0ucrFpnns48MIb2cf1sjutB1Q4t1c8FfDQ/B0uZaiXHdIrqfwPnx4N7UMcumn8B5+/Pze3YxfGUtasqNLCCEpU/WTYfCb6eTBvNkBNVbyvt2WXiy8Q6rM+u1GvDFGeULkeLEIljs2u4GHwWlDW1o3S54k2Jm3fx52T6QbAeStEAyOqNHckdDcPduxQvBrYPHh5BJI3wnxE10wyMBjdMxiZ96KoBVj5Cw6zmfeMLfpTktwGo9gupZwg1ZfXvQ8zJJ0dcHiaTl0AQNWFFl054UE36Y7yQgh6P1MGOczteHG64HwnsZjFa8vmFntKwU2xWk8JprbwizIy9sK5HUEg6wMaq+5a5HlpRghh+LthvP6aSn8Az7j2vYlJOOM81lPI8kOyDwXwUTANCEE2i0xRvDgyqdc2sO36U4zSEZOgPAa9Ta/mi4Qb2rhKEAzQ5aNwOvCXWgweit/a/Bbbs+DGGoJ8oDJXEyR8Pp5uC3kMPRxIkFpfJzXMIkexPfhBiQ0+NRXAuH1BRvrZ8SblVOvcqVkN9nw8zAtm+tI0o27mLRhEKSLf3igWA0GagKXKByljVUvHR54EJwa4f1kYRkh2bDIsmVxm+7UF49bXHXLw0ktiFdmCjlCPkoz8NW1/dlYteyr9bykuS5Kr/wsxG5fu0e68JaOaE7QSnK6e3aVNzK1OiVsXn3vI+XZvH5aYrgC3AZt0Nl1DZEfpRngF2edwOxMbl/x4M4M8vqlJWcaJBVzBS+LAdsgJTeR10m27HF+NEhYGn1YAl/sBCXuEpKtlL0zlA9LE8vy+pVWEktK+7PEuhHIqg2D1wk27rQMtMUY/Q05K9JQnuWFonRDlbcRZBxBYooGJHhPuLlgpWYoLfG2QTxn5ZeHEuxbnulyBXk/WZivd7iUkU/AMxN5TtLRvuKRjUt1pRGi6BXIm8/DhMTpXfNyAx0tag8P2cV1wzLCW+HDLl+pQVuUXo8sL5qWDBdK0Esef0BZr1wCFWwfUBgNF2Aa0o3BmwC8mFsEu/lgI+zMW+HDr4H//8RbeclQBWnS/Xnf7q+HH3j47YhxPj+L9y9zkDhgXXGdsAAAAABJRU5ErkJggg==","sprites/lcd_bread_44x36_5f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANwAAAAkCAIAAABt+cOiAAAHOklEQVR4Xu1cW3LbOBBUtvYIPJsv4D//q3SFZfnfP1u+gM+QI/EQW6qJO52ewWAI0Im0pa58xDQpAIOengchf/v3+z+nBx64Jfx1S5N54IEr/n6Y4X+A9fyWr+Ly+nJHy/z2CN/3C3ARnLMr9mPI1Ltg54OU9wew7fnytCwLFrCe35iOzNTL68u2be/rB26+ZXY+wvc9gYXQgCtgpEG0M3nwK9a/bRt7y148lPI+4FlljIQ0CgtDRRTimnbeoGQ+lPLWEYrc5VWl8XS6kkxkkolr8slEfF8/ni9PwtQZiEAO6+WDlDeN9fz2fHkC4ZZlMQ75IqZVgONmU8RlWXDFPvlYXh6CkfCdNyD+YDj4zRPLh+PEbgxew1rxWmzu47JM1e6Hsp5OV9Wc3Dgvk+YDA2vfoZS+ARGieNtRYHP7vIoNHaZlA6gvsH6nhzDSfjRtM/DCTVDBgGVZTP9ws/0WLDQC8ZVjYQONMfJ0Kitl6GqhKfnipPMlaO03t0tMAOxDwk7eLsiICcWhGRJq69YIGckXw0TQ7xFrobGEr8iPk2LJRBzOJg0dpRRv824qfVr21/X8NiMVLeSC1yIfdjHs5HXBnRdTKekRMqAQks8VSwrkkVBE33FsTdiklCWTw7RxhfWyu/A6hOIzvGzmlLL3Qi8szKQIYcXM4bl4SOjkD/H5XKhDiboUGyI8qK3altyVvZbadZ8NHwRBE5ZwcJfoKZIZYlIpjf3wh+NJmfi03yQD07G1YUWp8PB0hCSIe/ihZ3hZtIOHbAniuG8rhouVVFiUkh8RzfbxGjd3eTlPyqMQnBLKqQOzIoeAc3TlMOxl5LAc4PL6go2x/7+vH6ZYlrBbai/ZvWFgUImbNgdbHbbWvKJVgEuOL23FZEre+LjZt75tdB7LTMEm7XLxBqHhuytmyHhs8aLY3eZCMWgKLVrwbtD6fNEqA8Jxoq9hFwboZhFhJpPoZVLByCTzvLbLRY6ztpxhpSwWwXX8Qsq9jOTZcOsrX16Rl93JCDOwZwkvJZ9rkdJndVK/Jwllki3g/YrdE86zRUovrkmlJT1IBnOR64FJRj5fnuz9kLQ7PEMq2NenRCbnJQpXtm2bf0nA+iTL8IQQ4UGXTu6Ufe1qiRTsLN6eOnxz4k7DuYQhcYY6pGs2BmnLgJHgJY9iTE3MIviplPkzHLXz9N80IAkH+W9ZTriuB5LiN1cpAVdIrcLCI8ybW3VMPp+iTo8Bq5OzbaFJd8VuTkiEeayUNhAflgO6rlX6OkSRkagqhlv5EuDQf0E1kxQ0GN0sJf2RFiO78AkT18Lcv+SupDwF1naHOwqw2LZd6yH7Z7WgH6Ieu3ldbGcjH1MQAb3l2Al+kJJ9uhXXcBog+7zPahcnUDwbjLJhpSwRE4U22wK1dlj52iPr+eoY4Q1JvuVDTDcmsPd3o3YYu0M7zGM9X9sj6/nHRrTouAs+QWTmwVeN95xiwhP8e+AQgVKKzpmt39crM7rCawCZvMUH3reCZ0LNxKBJ6iYul4tEa732IWKQMNmVYMe7MhNPctigRoskYuyaAC8E5rUhbDK4AXqJ3yLjknymtYpSoVOnIyNkhrzpYuSj+NeD4ZlClq5QpAe8wsMOgIWTz/USjzxfnrqV1gCsos9TF2BgArKnYRLJFzmgJ9Wh4KdSJlMsCqSHPJgwsgiopt1fj30Yunteq2WHVjJg4N5+dy35K7ixCp2DtUxglyKGwNo5j2TymSRLZul9g49DJOgXOsOMlN3KGblLjG3bLHHMFveJcOgkcIe8TN6dVuYgGFCpBPhSmBxCMCRFQvahn/CpZEg+r9AVzQ5dvRS+5zGvkQKO5i1gUB+y81TS7i8yPiSrnA9iHG4Kg8hShfTd3pxH2A/iJFIeabWE8rDzi1JeY9vn9zwORHEbBobmd+JeisBFCdndDkhlwt3Z+rnhke6zk/Du1HKwrilCSILBbulfWEjPv5Kc/CCl1de52u+Fmb61waE55nerMmiSkMAOYQ7KaG1z0odiwcbjLVrMmMI/66/YiZax3EwCujQvk4MExfc6cfiWwFcMZGGQ2lvt1uMmXAjRlh3At372vqazT9gVyv0QrSnlnMsbC0WElvdH8evwIteVPX4BVncAPZDBqYnf7C47PZtD64c+imMvFV4WB6qfyWXI2e95O7Q2PtGq8H1mCznFDcWzyR55/jeJkKnB0TVfyYe7EtKiooutnahQIaldPIa3AV94kO+1zNhhb7FlADVzR81JOWMHnsZXoERKGKLYgN2FrnWElwwmRD7oTIQSvey+Q+f4XpGrMdFCd7AVqVpDdw1ex1foZSugx9/R4dMf9XknqFsn4eXv4aKgcryjjrodPGRTmKBhAr03h+7iWF4mKWbnjxHwPPZq5/Df+Kq7xPAQe/FH7NAC+4n/muzhXMynUUS9ytnxve/k+ygt7JpHIgwJJocYw17B+KJJhtP4orFmeDkwpf8APc3z5CL1gpkAAAAASUVORK5CYII=","sprites/lcd_bake_16x16_3f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAQCAIAAADfzGvmAAAA9UlEQVR4Xr1Wyw4CIQxkjV+7d7K/INk7F3/FjzOmBEsfY0Hj3IAyDJ3S3e3+uKURJdfj3MUkQMlVrE5tF7jQmJMe586H+ryOkqu56s1HcNVBwQyJO3CV/ZILqXoJAgq8pa5GH0kzFNC3i0QCoUaGeDTZ5+0HvNx3zQA4NypqHkG3AYd9DNBFGS+MlqEFszE6IX4TmkRaxl1fcCoOj9yoof/Ay9wgiFcSLucggF9embbGaD5+0SFFPwx2P5MEvLKvLPPqQHR/rWmuD8WBOyrnwdI53pZNgb9qUSjcyriOjtYYza8PSIAwxcSCmpRGQZEOq/Hb348nfHqot3ejxQwAAAAASUVORK5CYII=","sprites/lcd_menu_16x16_6f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAQCAIAAABm2O2uAAABx0lEQVR4Xq1XSW7DMAxUgr42dyNfqJG7L/1KHxcEDNgxlyGldE62RFPkcETJl5/f7+Gwb8cY4/64+akQs/YlxCGHCY9/QnLBD73ZVxXGBPbtIHH0IX6U9OzBI1vdc8crirMBQequn7DmU37iY13m1K/V0d0YpwQNy+hB/McK0oQ5QjoyjrKimfGSYtn7houSmo7bEFfSU/r4MD6T8L4dqGIJA0fMLCZv9KivuERTs2IWEIROCUeEFF9e8SlRmlRxCk8GHwYZkQ/VlTzjK0lEjUPi0i32uXxCVUsQ2XYTYIfWEfMQHrLebTai8Ioz8jwRlInCU5tZKsQgJCI7BISXsIwdeLfZQhk7pjyCE0ELwZVMGSBlst36i3LdIWajIvgjiDst0+gcfCZDbUno3LfnkGIvTxIAuR+Vm+NNUFlJblDS5ztINrJwg8ctU96zsAkKy2F5NIwXQSU72jhDInAwLGPHP7+/9WEC6FSOb51/22Jh5bVcGgSXtM6WnBIDfwhmm5SD3aRLdDpOqHxSLmSHXAU6rbojnCYu8je/VjGvC8yfiwVhLDWY7FfGq3U2fnOYYi1Nbd4EYQsIQQ6CKfsOOMsZlk9hvtwTjcK2/B3S/h4AAAAASUVORK5CYII=","sprites/lcd_status_12x12_4f.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAMCAIAAACr2KkGAAAA2ElEQVR4Xs1Vyw6DMAwraF/LveIXqLjvwq/wcdNm5IW8VnGY8AlKWjtxUoZtX8oHrT7xQMzrpFb+gAfVWPpWncVcutoSnSBLoHiHbV+SbZagFKdy9oRcCrKCFBU5Wkrp3bxOfEWkSsgaDVy2+7BMGedmTLOYWURMlZEsnI8wPDDyJChCbpz7NWnNHGP/4LT6dZNF+tnF1lNbftkYXRVy0T+DEVxDTxWC0ohJdrQbo6aBOuS63KhKjrDesY/IXFYX7pBLQOtbkL0MrrVkdAVwGJMA4hB0n1/HCwuFvhd/D6tWAAAAAElFTkSuQmCC"}};
+(() => {
+  // js/config.js
+  var LCD = { width: 128, height: 96, topBar: 16, scene: 64, bottomBar: 16 };
+  var PALETTES = {
+    egg: { name: "Klasyczne Jajko", tones: ["#9BBC88", "#87A874", "#24311E"] },
+    amber: { name: "Ciepły Bursztyn", tones: ["#E8D5B5", "#D4BC96", "#3D2B1F"] },
+    thermos: { name: "Nocny Termos", tones: ["#1C2520", "#2A3830", "#8FC99E"] }
+  };
+  var MANIFEST_URL = "assets/manifest.json";
+  var BOT_APP_LINK = "";
+  var SAVE_KEY = "piec_okruszek_save";
+  var VERSION = "1.2";
+  var SAVE_SCHEMA = 1;
+  var PALETTE_IDS = Object.keys(PALETTES);
+
+  // js/telegram.js
+  var SDK_URL = "https://telegram.org/js/telegram-web-app.js";
+  var webApp = null;
+  var launchedByTelegram = () => /tgWebApp/.test(location.hash) || Boolean(window.TelegramWebviewProxy);
+  function loadSdk(timeoutMs = 4e3) {
+    return new Promise((resolve) => {
+      if (window.Telegram?.WebApp || !launchedByTelegram()) return resolve();
+      const script = document.createElement("script");
+      const timer = setTimeout(resolve, timeoutMs);
+      script.onload = script.onerror = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      script.src = SDK_URL;
+      document.head.append(script);
+    });
+  }
+  async function initTelegram() {
+    await loadSdk();
+    const candidate = window.Telegram?.WebApp;
+    if (candidate?.initData) {
+      webApp = candidate;
+      try {
+        webApp.ready();
+        webApp.expand();
+        if (webApp.isVersionAtLeast("6.1")) {
+          webApp.setHeaderColor("#C8D1C0");
+          webApp.setBackgroundColor("#C8D1C0");
+        }
+        if (webApp.isVersionAtLeast("7.7")) webApp.disableVerticalSwipes();
+      } catch (e) {
+        console.warn("[tg]", e);
+      }
+    }
+    return tg;
+  }
+  var supports = (version) => Boolean(webApp?.isVersionAtLeast?.(version));
+  var tg = {
+    get inTelegram() {
+      return webApp !== null;
+    },
+    get version() {
+      return webApp?.version ?? null;
+    },
+    get userId() {
+      return webApp?.initDataUnsafe?.user?.id ?? null;
+    },
+    get cloud() {
+      return supports("6.9") ? webApp.CloudStorage : null;
+    },
+    get startParam() {
+      return webApp?.initDataUnsafe?.start_param ?? null;
+    },
+    // Otwiera w Telegramie wybór rozmowy, do której trafi link.
+    shareLink(url, text) {
+      if (!supports("6.1")) return false;
+      try {
+        webApp.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+        return true;
+      } catch (e) {
+        console.warn("[share]", e);
+        return false;
+      }
+    },
+    // kind: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'select'
+    haptic(kind = "light") {
+      if (!supports("6.1")) {
+        if (!webApp) navigator.vibrate?.(12);
+        return;
+      }
+      const h = webApp.HapticFeedback;
+      try {
+        if (kind === "select") h.selectionChanged();
+        else if (["success", "warning", "error"].includes(kind)) h.notificationOccurred(kind);
+        else h.impactOccurred(kind);
+      } catch (e) {
+        console.warn("[haptic]", e);
+      }
+    }
+  };
+
+  // js/model.js
+  var MIN = 6e4;
+  var HOUR = 60 * MIN;
+  var BALANCE = {
+    perHour: { vigor: -8, acidity: 6, hydration: -4, purity: -2 },
+    sleepAfter: 8 * HOUR,
+    feed: { vigor: 60, acidity: -50, hydration: -5 },
+    crumbs: { vigor: 25, acidity: -20, hydration: -5 },
+    // darmowe karmienie, gdy brak mąki
+    water: { hydration: 45, acidity: -5 },
+    clean: { purity: 40 },
+    fuels: {
+      // minuty palenia, temperatura, sadza
+      dry: { name: "Suche drewno", minutes: 60, heat: 220, soot: 8 },
+      wet: { name: "Mokre drewno", minutes: 30, heat: 160, soot: 16 },
+      coal: { name: "Brykiet", minutes: 120, heat: 260, soot: 5 },
+      twigs: { name: "Chrust", minutes: 15, heat: 150, soot: 8 }
+      // darmowy, gdy brak opału
+    },
+    bake: { vigor: -20, acidity: 5 },
+    bakeSoot: 12,
+    bakeCooling: 15,
+    maxBurn: 180,
+    sootWarning: 70,
+    grainPeakHours: 48,
+    grainBonus: 0.05,
+    maxGrains: 10
+  };
+  var createSourdough = () => ({ vigor: 60, acidity: 30, hydration: 60, purity: 90, idleMs: 0 });
+  var createStove = () => ({ burnMin: 0, heat: 0, temp: 20, soot: 0 });
+  var createStock = () => ({ flour: 10, spelt: 3, seeds: 1, honey: 1, dry: 5, wet: 3, coal: 1 });
+  var START_COINS = 20;
+  var clamp = (v) => Math.min(100, Math.max(0, v));
+  function change(sourdough, delta) {
+    for (const [key, value] of Object.entries(delta)) sourdough[key] = clamp(sourdough[key] + value);
+  }
+  var isAsleep = (s) => s.sourdough.idleMs >= BALANCE.sleepAfter;
+  var isBurning = (s) => s.stove.burnMin > 0;
+  var fuelTotal = (s) => s.stock.dry + s.stock.wet + s.stock.coal;
+  function status(s) {
+    const d = s.sourdough;
+    if (isAsleep(s)) return "sleep";
+    if (d.purity < 30) return "dirty";
+    if (d.acidity >= 75) return "sour";
+    if (d.vigor < 40) return "hungry";
+    if (d.vigor >= 70 && d.acidity <= 60 && d.hydration >= 30) return "peak";
+    return "calm";
+  }
+  var STATUS = {
+    sleep: { name: "Uśpiony", advice: "Nakarm, a się zbudzi" },
+    dirty: { name: "Zanieczyszczony", advice: "Oczyść słoik" },
+    sour: { name: "Przekwaszony", advice: "Nakarm, to złagodnieje" },
+    hungry: { name: "Głodny", advice: "Nakarm mnie!" },
+    peak: { name: "W szczycie", advice: "Pora piec chleb!" },
+    calm: { name: "Spokojny", advice: "Wszystko w porządku" }
+  };
+  function advice(s) {
+    const st = status(s);
+    if ((st === "calm" || st === "hungry") && s.sourdough.hydration < 30) return "Dolej wody";
+    return STATUS[st].advice;
+  }
+  var needsCare = (s) => ["dirty", "sour", "hungry"].includes(status(s)) || !isAsleep(s) && s.sourdough.hydration < 30;
+  function step(s, ms) {
+    const { sourdough: d, stove } = s;
+    if (!isAsleep(s)) {
+      const hours = ms / HOUR;
+      const wasPeak = status(s) === "peak";
+      let hunger = 1 - s.grains * BALANCE.grainBonus;
+      if (isBurning(s)) hunger *= 0.5;
+      if (d.hydration < 30 || d.purity < 30 || d.acidity >= 75) hunger *= 1.5;
+      const r = BALANCE.perHour;
+      change(d, { vigor: r.vigor * hours * hunger, acidity: r.acidity * hours, hydration: r.hydration * hours, purity: r.purity * hours });
+      if (wasPeak) s.maturity = Math.min(BALANCE.grainPeakHours, s.maturity + hours);
+      d.idleMs += ms;
+    }
+    const minutes = ms / MIN;
+    const burning = isBurning(s);
+    const target = burning ? stove.heat * (1 - 0.2 * stove.soot / 100) : 20;
+    stove.temp = target + (stove.temp - target) * Math.exp(-minutes / (target > stove.temp ? 3 : 40));
+    stove.burnMin = Math.max(0, stove.burnMin - minutes);
+  }
+  function advance(s, ms) {
+    let left = Math.min(Math.max(0, ms), 12 * HOUR);
+    while (left > 0) {
+      const dt = Math.min(left, MIN);
+      step(s, dt);
+      left -= dt;
+    }
+    if (ms >= 12 * HOUR) s.stove.temp = 20;
+  }
+  function touch(s) {
+    const woke = isAsleep(s);
+    if (woke) s.sourdough.vigor = Math.max(25, s.sourdough.vigor);
+    s.sourdough.idleMs = 0;
+    return woke;
+  }
+  var done = (woke, text) => ({ ok: true, text: woke ? "Dzień dobry! Wstał." : text });
+  var refuse = (text) => ({ ok: false, text });
+  function feed(s) {
+    const d = s.sourdough;
+    if (!isAsleep(s) && d.vigor > 85 && d.acidity < 30) return refuse("Jest najedzony");
+    const woke = touch(s);
+    if (s.stock.flour > 0) {
+      s.stock.flour -= 1;
+      change(d, BALANCE.feed);
+      return done(woke, "Mniam!");
+    }
+    change(d, BALANCE.crumbs);
+    return done(woke, "Dobre i okruszki");
+  }
+  function water(s) {
+    if (!isAsleep(s) && s.sourdough.hydration > 85) return refuse("Wody wystarczy");
+    const woke = touch(s);
+    change(s.sourdough, BALANCE.water);
+    return done(woke, "Chlup!");
+  }
+  function clean(s) {
+    if (!isAsleep(s) && s.sourdough.purity > 90) return refuse("Słoik jest czysty");
+    const woke = touch(s);
+    change(s.sourdough, BALANCE.clean);
+    return done(woke, "Czyściutko");
+  }
+  function addFuel(s, kind) {
+    const { stove, stock } = s;
+    const free = kind === "dry" && fuelTotal(s) === 0;
+    const id = free ? "twigs" : kind;
+    const fuel = BALANCE.fuels[id];
+    if (!free && stock[kind] < 1) return refuse("Nie masz tego opału");
+    if (stove.soot >= 100) return refuse("Najpierw usuń sadzę");
+    if (stove.burnMin + fuel.minutes > BALANCE.maxBurn) return refuse("Piec jest pełny");
+    if (!free) stock[kind] -= 1;
+    const wasBurning = isBurning(s);
+    stove.heat = (stove.heat * stove.burnMin + fuel.heat * fuel.minutes) / (stove.burnMin + fuel.minutes);
+    stove.burnMin += fuel.minutes;
+    stove.soot = clamp(stove.soot + fuel.soot);
+    touch(s);
+    return { ok: true, text: wasBurning ? "Dołożone" : "Ogień płonie!" };
+  }
+  function sweep(s) {
+    if (s.stove.soot < 1) return refuse("Piec jest czysty");
+    if (isBurning(s)) return refuse("Piec się jeszcze pali");
+    s.stove.soot = 0;
+    touch(s);
+    return { ok: true, text: "Komin czysty" };
+  }
+  function spendOnBaking(s) {
+    change(s.sourdough, BALANCE.bake);
+    s.stove.soot = clamp(s.stove.soot + BALANCE.bakeSoot);
+    s.stove.temp = Math.max(20, s.stove.temp - BALANCE.bakeCooling);
+    touch(s);
+  }
+  var grainReady = (s) => s.maturity >= BALANCE.grainPeakHours && s.grains < BALANCE.maxGrains;
+  function sowGrain(s) {
+    if (!grainReady(s)) return refuse("Jeszcze nie pora");
+    s.grains += 1;
+    s.maturity = 0;
+    s.sourdough = createSourdough();
+    return { ok: true, text: "Nowe pokolenie!" };
+  }
+
+  // js/state.js
+  function createInitialState(now = Date.now()) {
+    return {
+      schema: SAVE_SCHEMA,
+      rev: 0,
+      // rośnie przy każdym zapisie; rozstrzyga konflikt chmura / telefon
+      createdAt: now,
+      lastUpdate: now,
+      // do tej chwili stan jest przeliczony
+      launches: 0,
+      tutorialDone: false,
+      coins: START_COINS,
+      sourdough: createSourdough(),
+      stove: createStove(),
+      stock: createStock(),
+      shelf: [],
+      // bochenki: { r: przepis, q: jakość, f: skazy }
+      bakes: 0,
+      market: { day: 0, sold: {}, bartered: [] },
+      motherId: "",
+      // identyfikator w kodzie szczepki, losowany przy pierwszym uruchomieniu
+      graftDay: 0,
+      // dzień, w którym ostatnio przyjęto szczepkę
+      maturity: 0,
+      // godziny w stanie „W szczycie”, zbierane na Ziarno Dziedzictwa
+      grains: 0,
+      settings: { palette: "egg", sound: true, vibration: true }
+    };
+  }
+  var isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  function mergeDefaults(defaults, saved) {
+    const out = { ...defaults, ...saved };
+    for (const key of Object.keys(defaults)) {
+      if (isObject(defaults[key])) out[key] = mergeDefaults(defaults[key], isObject(saved[key]) ? saved[key] : {});
+    }
+    return out;
+  }
+  function hydrate(saved, now = Date.now()) {
+    const state = mergeDefaults(createInitialState(now), saved ?? {});
+    state.schema = SAVE_SCHEMA;
+    if (saved && saved.tutorialDone === void 0) state.tutorialDone = true;
+    if (!saved?.sourdough) state.lastUpdate = now;
+    return state;
+  }
+  var offlineMs = (state, now = Date.now()) => Math.max(0, now - state.lastUpdate);
+
+  // js/storage.js
+  var CLOUD_LIMIT = 4096;
+  var CLOUD_TIMEOUT = 4e3;
+  var CLOUD_DEBOUNCE = 1500;
+  var cloudWritable = false;
+  var cloudTimer = null;
+  var pendingJson = null;
+  var localKey = () => tg.userId ? `${SAVE_KEY}_${tg.userId}` : SAVE_KEY;
+  function cloudCall(method, ...args) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`CloudStorage.${method}: brak odpowiedzi`)), CLOUD_TIMEOUT);
+      const done2 = (err, value) => {
+        clearTimeout(timer);
+        err ? reject(new Error(String(err))) : resolve(value);
+      };
+      try {
+        tg.cloud[method](...args, done2);
+      } catch (e) {
+        done2(e);
+      }
+    });
+  }
+  function parse(json) {
+    if (!json) return null;
+    try {
+      const data = JSON.parse(json);
+      return Number.isFinite(data?.rev) && Number.isFinite(data?.lastUpdate) ? data : null;
+    } catch {
+      return null;
+    }
+  }
+  function readLocal() {
+    try {
+      return parse(localStorage.getItem(localKey()));
+    } catch {
+      return null;
+    }
+  }
+  function newer(a, b) {
+    if (!a || !b) return a ?? b;
+    if (a.rev !== b.rev) return a.rev > b.rev ? a : b;
+    return a.lastUpdate >= b.lastUpdate ? a : b;
+  }
+  async function loadSave() {
+    const local = readLocal();
+    let remote = null;
+    let cloud = "off";
+    if (tg.cloud) {
+      try {
+        remote = parse(await cloudCall("getItem", SAVE_KEY));
+        cloud = "ok";
+        cloudWritable = true;
+      } catch (e) {
+        cloud = "error";
+        console.warn("[cloud]", e.message);
+      }
+    }
+    const save = newer(remote, local);
+    return { save, source: !save ? "none" : save === remote ? "cloud" : "local", cloud };
+  }
+  function saveState(state) {
+    state.rev += 1;
+    const json = JSON.stringify(state);
+    let ok = true;
+    try {
+      localStorage.setItem(localKey(), json);
+    } catch (e) {
+      ok = false;
+      console.warn("[local]", e);
+    }
+    if (cloudWritable) {
+      pendingJson = json;
+      clearTimeout(cloudTimer);
+      cloudTimer = setTimeout(flushCloud, CLOUD_DEBOUNCE);
+    }
+    return ok;
+  }
+  async function flushCloud() {
+    clearTimeout(cloudTimer);
+    const json = pendingJson;
+    if (!json) return;
+    pendingJson = null;
+    if (json.length > CLOUD_LIMIT) {
+      console.warn("[cloud] zapis za duży:", json.length);
+      return;
+    }
+    try {
+      await cloudCall("setItem", SAVE_KEY, json);
+    } catch (e) {
+      console.warn("[cloud]", e.message);
+      pendingJson ??= json;
+    }
+  }
+
+  // js/font.js
+  var ASCII = [
+    "0000000000",
+    "00005F0000",
+    "0007000700",
+    "147F147F14",
+    "242A7F2A12",
+    "2313086462",
+    "3649562050",
+    "0008070300",
+    "001C224100",
+    "0041221C00",
+    "2A1C7F1C2A",
+    "08083E0808",
+    "0080703000",
+    "0808080808",
+    "0000606000",
+    "2010080402",
+    "3E5149453E",
+    "00427F4000",
+    "7249494946",
+    "2141494D33",
+    "1814127F10",
+    "2745454539",
+    "3C4A494931",
+    "4121110907",
+    "3649494936",
+    "464949291E",
+    "0000140000",
+    "0040340000",
+    "0008142241",
+    "1414141414",
+    "0041221408",
+    "0201590906",
+    "3E415D594E",
+    "7C1211127C",
+    "7F49494936",
+    "3E41414122",
+    "7F4141413E",
+    "7F49494941",
+    "7F09090901",
+    "3E41415173",
+    "7F0808087F",
+    "00417F4100",
+    "2040413F01",
+    "7F08142241",
+    "7F40404040",
+    "7F021C027F",
+    "7F0408107F",
+    "3E4141413E",
+    "7F09090906",
+    "3E4151215E",
+    "7F09192946",
+    "2649494932",
+    "03017F0103",
+    "3F4040403F",
+    "1F2040201F",
+    "3F4038403F",
+    "6314081463",
+    "0304780403",
+    "6159494D43",
+    "007F414141",
+    "0204081020",
+    "004141417F",
+    "0402010204",
+    "4040404040",
+    "0003070800",
+    "2054547840",
+    "7F28444438",
+    "3844444428",
+    "384444287F",
+    "3854545418",
+    "00087E0902",
+    "18A4A49C78",
+    "7F08040478",
+    "00447D4000",
+    "2040403D00",
+    "7F10284400",
+    "00417F4000",
+    "7C04780478",
+    "7C08040478",
+    "3844444438",
+    "FC18242418",
+    "18242418FC",
+    "7C08040408",
+    "4854545424",
+    "04043F4424",
+    "3C4040207C",
+    "1C2040201C",
+    "3C4030403C",
+    "4428102844",
+    "4C9090907C",
+    "4464544C44"
+  ].map((hex) => hex.match(/../g).map((b) => parseInt(b, 16)));
+  var ACUTE = [[3, -1], [2, 0]];
+  var ACUTE_CAP = [[3, -3], [2, -2]];
+  var OGONEK = [[3, 7], [4, 8]];
+  var POLISH = {
+    ą: ["a", OGONEK],
+    ć: ["c", ACUTE],
+    ę: ["e", OGONEK],
+    ł: ["l", [[3, 2], [1, 4]]],
+    ń: ["n", ACUTE],
+    ó: ["o", ACUTE],
+    ś: ["s", ACUTE],
+    ź: ["z", ACUTE],
+    ż: ["z", [[2, 0]]],
+    Ą: ["A", OGONEK],
+    Ć: ["C", ACUTE_CAP],
+    Ę: ["E", OGONEK],
+    Ł: ["L", [[1, 3], [2, 2]]],
+    Ń: ["N", ACUTE_CAP],
+    Ó: ["O", ACUTE_CAP],
+    Ś: ["S", ACUTE_CAP],
+    Ź: ["Z", ACUTE_CAP],
+    Ż: ["Z", [[2, -2]]]
+  };
+  ASCII["°".charCodeAt(0) - 32] = [0, 6, 9, 9, 6];
+  var cache = /* @__PURE__ */ new Map();
+  function glyph(char) {
+    if (cache.has(char)) return cache.get(char);
+    const [base, extra] = POLISH[char] ?? [char, []];
+    const columns = ASCII[base.charCodeAt(0) - 32] ?? ASCII["?".charCodeAt(0) - 32];
+    const pixels = [...extra];
+    columns.forEach((bits, x) => {
+      for (let y = 0; y < 8; y++) if (bits >> y & 1) pixels.push([x, y]);
+    });
+    const xs = pixels.map(([x]) => x);
+    const left = pixels.length ? Math.min(...xs) : 0;
+    const result = {
+      width: pixels.length ? Math.max(...xs) - left + 1 : 3,
+      pixels: pixels.map(([x, y]) => [x - left, y])
+    };
+    cache.set(char, result);
+    return result;
+  }
+  var textWidth = (text) => [...text].reduce((sum, c) => sum + glyph(c).width + 1, -1);
+  function drawText(ctx3, text, x, y, color) {
+    ctx3.fillStyle = color;
+    let cx = x;
+    for (const c of text) {
+      const g = glyph(c);
+      for (const [px, py] of g.pixels) ctx3.fillRect(cx + px, y + py, 1, 1);
+      cx += g.width + 1;
+    }
+  }
+
+  // js/assets.js
+  var CLEAR = 255;
+  var sprites = /* @__PURE__ */ new Map();
+  var hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  function makeCanvas(w, h) {
+    const canvas2 = document.createElement("canvas");
+    canvas2.width = w;
+    canvas2.height = h;
+    return canvas2;
+  }
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`Brak pliku ${url}`));
+      img.src = url;
+    });
+  }
+  function toIndices(source, sw, sh, w, h, tones) {
+    const scale = Math.min(sw / w, sh / h);
+    const ox = (sw - w * scale) / 2;
+    const oy = (sh - h * scale) / 2;
+    const ctx3 = makeCanvas(sw, sh).getContext("2d", { willReadFrequently: true });
+    ctx3.drawImage(source, 0, 0);
+    const { data } = ctx3.getImageData(0, 0, sw, sh);
+    const classify = (p) => {
+      if (data[p + 3] < 128) return 3;
+      let best = 0;
+      let bestDist = Infinity;
+      tones.forEach(([r, g, b], i) => {
+        const dist = (data[p] - r) ** 2 + (data[p + 1] - g) ** 2 + (data[p + 2] - b) ** 2;
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+        }
+      });
+      return best;
+    };
+    const out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.floor(oy + y * scale);
+      const y1 = Math.max(y0 + 1, Math.floor(oy + (y + 1) * scale));
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.floor(ox + x * scale);
+        const x1 = Math.max(x0 + 1, Math.floor(ox + (x + 1) * scale));
+        const votes = [0, 0, 0, 0];
+        for (let py = y0; py < Math.min(y1, sh); py++) {
+          for (let px = x0; px < Math.min(x1, sw); px++) votes[classify((py * sw + px) * 4)]++;
+        }
+        const win = votes.indexOf(Math.max(...votes));
+        out[y * w + x] = win === 3 ? CLEAR : win;
+      }
+    }
+    return out;
+  }
+  function cutOut(px, sheetW, frame, w, h) {
+    const stack = [];
+    for (let x = 0; x < w; x++) stack.push([x, 0], [x, h - 1]);
+    for (let y = 0; y < h; y++) stack.push([0, y], [w - 1, y]);
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const i = y * sheetW + frame * w + x;
+      if (px[i] !== 0) continue;
+      px[i] = CLEAR;
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+  }
+  function drawPlaceholder(def, tones) {
+    const canvas2 = makeCanvas(def.w * def.frames, def.h);
+    const ctx3 = canvas2.getContext("2d");
+    for (let f = 0; f < def.frames; f++) {
+      const x = f * def.w;
+      ctx3.fillStyle = tones[2];
+      ctx3.fillRect(x, 0, def.w, def.h);
+      ctx3.fillStyle = tones[def.cutout && def.label ? 1 : 0];
+      ctx3.fillRect(x + 1, 1, def.w - 2, def.h - 2);
+      const text = def.label ?? String(f + 1);
+      drawText(ctx3, text, x + Math.floor((def.w - textWidth(text)) / 2), def.label ? 5 : Math.floor(def.h / 2) - 3, tones[2]);
+    }
+    return canvas2;
+  }
+  var bundle = () => window.__PIEC_BUNDLE__ ?? null;
+  function spriteUrl(def, version) {
+    if (!bundle()) return `assets/${def.file}?v=${version}`;
+    const url = bundle().files[def.file];
+    if (!url) throw new Error(`Brak pliku ${def.file}`);
+    return url;
+  }
+  async function loadManifest() {
+    if (bundle()) return bundle().manifest;
+    const res = await fetch(MANIFEST_URL, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`Nie mogę wczytać ${MANIFEST_URL} (${res.status})`);
+    return res.json();
+  }
+  async function loadSprite(key, def, version, tonesHex) {
+    const sheetW = def.w * def.frames;
+    const tones = tonesHex.map(hexToRgb);
+    let px;
+    let status2;
+    try {
+      const img = await loadImage(spriteUrl(def, version));
+      px = toIndices(img, img.naturalWidth, img.naturalHeight, sheetW, def.h, tones);
+      status2 = img.naturalWidth === sheetW && img.naturalHeight === def.h ? "ok" : "scaled";
+      if (def.cutout) for (let f = 0; f < def.frames; f++) cutOut(px, sheetW, f, def.w, def.h);
+    } catch {
+      px = toIndices(drawPlaceholder(def, tonesHex), sheetW, def.h, sheetW, def.h, tones);
+      status2 = "placeholder";
+    }
+    sprites.set(key, { ...def, key, px, status: status2, baked: /* @__PURE__ */ new Map() });
+  }
+  async function loadAssets() {
+    const manifest = await loadManifest();
+    const tones = PALETTES[manifest.basePalette].tones;
+    await Promise.all(Object.entries(manifest.sprites).map(([key, def]) => loadSprite(key, def, manifest.version, tones)));
+    return Object.keys(manifest.sprites).map((key) => sprites.get(key));
+  }
+  function bake(sprite, paletteId, inverted) {
+    const id = inverted ? `${paletteId}!` : paletteId;
+    let canvas2 = sprite.baked.get(id);
+    if (canvas2) return canvas2;
+    const w = sprite.w * sprite.frames;
+    const rgb = PALETTES[paletteId].tones.map(hexToRgb);
+    if (inverted) rgb.reverse();
+    canvas2 = makeCanvas(w, sprite.h);
+    const ctx3 = canvas2.getContext("2d");
+    const image = ctx3.createImageData(w, sprite.h);
+    sprite.px.forEach((tone, i) => {
+      if (tone !== CLEAR) image.data.set([...rgb[tone], 255], i * 4);
+    });
+    ctx3.putImageData(image, 0, 0);
+    sprite.baked.set(id, canvas2);
+    return canvas2;
+  }
+  function drawSprite(ctx3, key, frame, x, y, paletteId, inverted = false) {
+    const s = sprites.get(key);
+    if (!s) {
+      console.warn("[assets] nieznany klucz", key);
+      return;
+    }
+    ctx3.drawImage(bake(s, paletteId, inverted), frame % s.frames * s.w, 0, s.w, s.h, x, y, s.w, s.h);
+  }
+
+  // js/recipes.js
+  var INGREDIENTS = { flour: "Mąka", spelt: "Orkisz", seeds: "Ziarna", honey: "Miód" };
+  var RECIPES = {
+    rye: { name: "Prosty Żytni", frame: 0, needs: { flour: 2 }, temp: [170, 230] },
+    spelt: { name: "Orkiszowy Wiejski", frame: 1, needs: { flour: 1, spelt: 2 }, temp: [190, 225] },
+    honey: { name: "Ziarno na Miodzie", frame: 2, needs: { flour: 2, seeds: 1, honey: 1 }, temp: [160, 200] },
+    market: { name: "Bochen Targowy", frame: 3, needs: { flour: 3, spelt: 1 }, temp: [210, 255] },
+    crumb: { name: "Czarny Okruszek", frame: 4, needs: {}, temp: [120, 260], maxQuality: 40 }
+  };
+  var FLAWS = {
+    raw: "Zakalec",
+    burnt: "Przypalony",
+    cracked: "Popękany",
+    crooked: "Krzywy",
+    sour: "Kwaśny",
+    smoky: "Okopcony"
+  };
+  var SHELF_SIZE = 12;
+  var MIN_TEMP = 100;
+  var RUINED_BELOW = 25;
+  var STARTER_POINTS = { peak: 30, calm: 20, hungry: 8, sour: 8 };
+  function heatCheck(state, id) {
+    const [low, high] = RECIPES[id].temp;
+    const t = Math.round(state.stove.temp);
+    return t < low ? -1 : t > high ? 1 : 0;
+  }
+  function whyNotBake(state, id) {
+    const { needs } = RECIPES[id];
+    if (state.shelf.length >= SHELF_SIZE) return "Półka jest pełna";
+    if (isAsleep(state)) return "Zakwas śpi, nakarm go";
+    if (status(state) === "dirty") return "Najpierw oczyść słoik";
+    if (id === "crumb" && state.stock.flour >= 2) return "Masz mąkę na Żytni";
+    if (Object.entries(needs).some(([key, n]) => state.stock[key] < n)) return "Brakuje składników";
+    if (state.stove.temp < MIN_TEMP) return state.stove.burnMin > 0 ? "Piec się nagrzewa" : "Rozpal w piecu";
+    return null;
+  }
+  function judge(state, id, scores) {
+    const heat = heatCheck(state, id);
+    const [low, high] = RECIPES[id].temp;
+    const off = heat < 0 ? low - state.stove.temp : heat > 0 ? state.stove.temp - high : 0;
+    const mood = status(state);
+    let quality = STARTER_POINTS[mood] ?? 8;
+    quality += off === 0 ? 25 : off <= 20 ? 12 : 0;
+    for (const s of scores) quality += { perfect: 15, good: 10, miss: 0 }[s.grade];
+    const [steam, turn, out] = scores;
+    const flaws = [];
+    if (heat < 0 || out.grade === "miss" && !out.late) flaws.push("raw");
+    if (heat > 0 || out.grade === "miss" && out.late) flaws.push("burnt");
+    if (steam.grade === "miss") flaws.push("cracked");
+    if (turn.grade === "miss") flaws.push("crooked");
+    if (mood === "sour") flaws.push("sour");
+    if (state.stove.soot >= BALANCE.sootWarning) {
+      flaws.push("smoky");
+      quality -= 10;
+    }
+    const ruined = id !== "crumb" && quality < RUINED_BELOW;
+    const recipe = ruined ? "crumb" : id;
+    quality = Math.max(5, Math.min(RECIPES[recipe].maxQuality ?? 100, quality));
+    return { recipe, quality, flaws, ruined };
+  }
+  function finishBaking(state, id, scores) {
+    const loaf = judge(state, id, scores);
+    for (const [key, n] of Object.entries(RECIPES[id].needs)) state.stock[key] -= n;
+    spendOnBaking(state);
+    state.shelf.push({ r: loaf.recipe, q: loaf.quality, f: loaf.flaws });
+    state.bakes += 1;
+    return loaf;
+  }
+
+  // js/market.js
+  var BASE_PRICE = { rye: 14, spelt: 22, honey: 34, market: 28, crumb: 4 };
+  var SATURATION = 0.08;
+  var MIN_SATURATION = 0.4;
+  var STOCK_LIMIT = 99;
+  var GOODS = [
+    { id: "flour", name: "Mąka", price: 3 },
+    { id: "spelt", name: "Orkisz", price: 4 },
+    { id: "seeds", name: "Ziarna", price: 5 },
+    { id: "honey", name: "Miód", price: 8 },
+    { id: "dry", name: "Suche drewno", price: 4 },
+    { id: "wet", name: "Mokre drewno", price: 2 },
+    { id: "coal", name: "Brykiet", price: 9 }
+  ];
+  var goodName = (id) => GOODS.find((g) => g.id === id).name;
+  function dayNumber(now = Date.now()) {
+    const d = new Date(now);
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  }
+  function dailyRandom(day, salt) {
+    let a = day * 7919 + salt * 104729 >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = Math.imul(a ^ a >>> 15, a | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function demand(day) {
+    const random = dailyRandom(day, 1);
+    const ids = Object.keys(RECIPES);
+    const hit = Math.floor(random() * ids.length);
+    const low = (hit + 1 + Math.floor(random() * (ids.length - 1))) % ids.length;
+    return Object.fromEntries(ids.map((id, i) => {
+      const usual = (Math.floor(random() * 7) - 3) * 5;
+      return [id, i === hit ? 50 : i === low ? -30 : usual];
+    }));
+  }
+  function openMarket(state, day = dayNumber()) {
+    if (state.market.day !== day) state.market = { day, sold: {}, bartered: [] };
+  }
+  function loafPrice(state, loaf) {
+    const quality = 0.3 + 0.7 * loaf.q / 100;
+    const wanted = 1 + demand(state.market.day)[loaf.r] / 100;
+    const saturation = Math.max(MIN_SATURATION, 1 - SATURATION * (state.market.sold[loaf.r] ?? 0));
+    return Math.max(1, Math.round(BASE_PRICE[loaf.r] * quality * wanted * saturation));
+  }
+  function sellLoaf(state, index) {
+    const loaf = state.shelf[index];
+    if (!loaf) return { ok: false, text: "Półka jest pusta" };
+    const price = loafPrice(state, loaf);
+    state.shelf.splice(index, 1);
+    state.coins += price;
+    state.market.sold[loaf.r] = (state.market.sold[loaf.r] ?? 0) + 1;
+    return { ok: true, text: `Sprzedane! +${price}` };
+  }
+  function buyGood(state, index) {
+    const good = GOODS[index];
+    if (state.coins < good.price) return { ok: false, text: "Za mało szelągów" };
+    if (state.stock[good.id] >= STOCK_LIMIT) return { ok: false, text: "Spiżarnia pełna" };
+    state.coins -= good.price;
+    state.stock[good.id] += 1;
+    return { ok: true, text: `Kupione: ${good.name}` };
+  }
+  function barterOffers(day) {
+    const random = dailyRandom(day, 2);
+    const breads = Object.keys(RECIPES).filter((id) => id !== "crumb").sort(() => random() - 0.5).slice(0, 3);
+    const goods = [...GOODS].sort(() => random() - 0.5);
+    return breads.map((bread, i) => {
+      const good = goods[i];
+      return {
+        bread,
+        minQuality: [40, 60, 80][Math.floor(random() * 3)],
+        good: good.id,
+        goodName: goodName(good.id),
+        count: Math.max(1, Math.round(BASE_PRICE[bread] * 1.3 / good.price))
+      };
+    });
+  }
+  function barterLoaf(state, offer) {
+    return state.shelf.reduce((best, loaf, i) => loaf.r === offer.bread && loaf.q >= offer.minQuality && (best < 0 || loaf.q < state.shelf[best].q) ? i : best, -1);
+  }
+  function barter(state, index) {
+    const offer = barterOffers(state.market.day)[index];
+    if (state.market.bartered.includes(index)) return { ok: false, text: "Już wymienione" };
+    const loaf = barterLoaf(state, offer);
+    if (loaf < 0) return { ok: false, text: "Nie masz takiego" };
+    state.shelf.splice(loaf, 1);
+    state.stock[offer.good] = Math.min(STOCK_LIMIT, state.stock[offer.good] + offer.count);
+    state.market.bartered.push(index);
+    return { ok: true, text: "Sąsiad dziękuje!" };
+  }
+
+  // js/graft.js
+  var ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  var PATTERN = /OKR-([2-9A-HJ-NP-Z]{5})([2-9A-HJ-NP-Z])-([2-9A-HJ-NP-Z]{2})/i;
+  var newMotherId = (random = Math.random) => Array.from({ length: 5 }, () => ALPHABET[Math.floor(random() * ALPHABET.length)]).join("");
+  function checksum(text) {
+    let h = 17;
+    for (const c of text) h = (h * 31 + c.charCodeAt(0)) % 1024;
+    return ALPHABET[h >> 5] + ALPHABET[h & 31];
+  }
+  function graftCode(state) {
+    const body = state.motherId + ALPHABET[state.grains];
+    return `OKR-${body}-${checksum(body)}`;
+  }
+  function readGraft(text) {
+    const m = PATTERN.exec(text ?? "");
+    if (!m) return null;
+    const [from, grain, sum] = m.slice(1).map((s) => s.toUpperCase());
+    const grains = ALPHABET.indexOf(grain);
+    if (checksum(from + grain) !== sum || grains > BALANCE.maxGrains) return null;
+    return { from, grains };
+  }
+  var graftGift = (graft) => ({ vigor: 30, purity: 20, flour: 3, hours: 2 + graft.grains });
+  function whyNotGraft(state, graft, day = dayNumber()) {
+    if (!graft) return "Zły kod szczepki";
+    if (graft.from === state.motherId) return "To Twoja szczepka";
+    if (state.graftDay === day) return "Dziś już była jedna";
+    return null;
+  }
+  function acceptGraft(state, graft, day = dayNumber()) {
+    const reason = whyNotGraft(state, graft, day);
+    if (reason) return { ok: false, text: reason };
+    const gift = graftGift(graft);
+    const d = state.sourdough;
+    d.vigor = Math.min(100, d.vigor + gift.vigor);
+    d.purity = Math.min(100, d.purity + gift.purity);
+    d.acidity = Math.max(0, d.acidity - 20);
+    d.idleMs = 0;
+    state.stock.flour = Math.min(99, state.stock.flour + gift.flour);
+    state.maturity = Math.min(BALANCE.grainPeakHours, state.maturity + gift.hours);
+    state.graftDay = day;
+    return { ok: true, text: "Szczepka przyjęta!" };
+  }
+
+  // js/menu.js
+  var act = (action, sound) => (g) => {
+    const result = action(g.state);
+    g.onAct(sound);
+    if (result.ok) {
+      g.save();
+      g.sound = sound;
+    }
+    g.toast(result.text, result.ok);
+  };
+  var show = (view) => (g) => {
+    g.view = view;
+    g.cursor = 0;
+  };
+  var PICKERS = {
+    sell: { count: (g) => g.state.shelf.length, verb: "Sprzedaj", action: sellLoaf, sound: "coin" },
+    buy: { count: () => GOODS.length, verb: "Kup", action: buyGood, sound: "coin" },
+    barter: { count: () => 3, verb: "Wymień", action: barter, sound: "gift" }
+  };
+  var fuelLabel = (g, kind) => `${BALANCE.fuels[kind].name}: ${g.state.stock[kind]}`;
+  var MENU = [
+    { name: "Opieka", items: [
+      { label: (g) => g.state.stock.flour ? `Nakarm (mąka: ${g.state.stock.flour})` : "Nakarm okruszkami", run: act(feed, "feed") },
+      { label: "Dolej wody", run: act(water, "water") },
+      { label: "Oczyść słoik", run: act(clean, "clean") },
+      { label: "Stan zakwasu", run: show("sourdough") }
+    ] },
+    { name: "Piec", items: [
+      { label: (g) => fuelTotal(g.state) ? fuelLabel(g, "dry") : "Chrust (za darmo)", run: act((s) => addFuel(s, "dry"), "fire") },
+      { label: (g) => fuelLabel(g, "wet"), run: act((s) => addFuel(s, "wet"), "fire") },
+      { label: (g) => fuelLabel(g, "coal"), run: act((s) => addFuel(s, "coal"), "fire") },
+      { label: "Usuń sadzę", run: act(sweep, "clean") },
+      { label: "Stan pieca", run: show("stove") }
+    ] },
+    { name: "Wypiek", items: [
+      ...Object.entries(RECIPES).map(([id, recipe]) => ({
+        label: recipe.name,
+        run: (g) => {
+          g.recipe = id;
+          g.view = "recipe";
+        }
+      })),
+      { label: "Półka z chlebem", run: show("shelf") }
+    ] },
+    { name: "Targ", items: [
+      { label: "Sprzedaj chleb", run: (g) => g.state.shelf.length ? show("sell")(g) : g.toast("Półka jest pusta", false) },
+      { label: "Kup towary", run: show("buy") },
+      { label: "Wymień z sąsiadem", run: show("barter") },
+      { label: "Popyt dnia", run: show("demand") }
+    ] },
+    { name: "Matka", items: [
+      { label: "Podziel się", run: (g) => g.shareGraft() },
+      { label: "Przyjmij szczepkę", run: (g) => g.enterGraft() },
+      { label: "Ziarno Dziedzictwa", run: show("grain") }
+    ] },
+    { name: "Ustawienia", items: [
+      {
+        label: (g) => PALETTES[g.state.settings.palette].name,
+        run: (g) => {
+          const s = g.state.settings;
+          s.palette = PALETTE_IDS[(PALETTE_IDS.indexOf(s.palette) + 1) % PALETTE_IDS.length];
+          g.save();
+        }
+      },
+      {
+        label: (g) => `Dźwięk: ${g.state.settings.sound ? "tak" : "nie"}`,
+        run: (g) => {
+          g.state.settings.sound = !g.state.settings.sound;
+          g.save();
+        }
+      },
+      {
+        label: (g) => `Wibracje: ${g.state.settings.vibration ? "tak" : "nie"}`,
+        run: (g) => {
+          g.state.settings.vibration = !g.state.settings.vibration;
+          g.save();
+        }
+      },
+      { label: (g) => `Zapis: ${g.saveInfo.short}`, run: (g) => g.toast(g.saveInfo.long) },
+      { label: "Samouczek", run: (g) => g.startTutorial() },
+      { label: `Wersja ${VERSION}`, run: (g) => g.toast("Smacznego!") }
+    ] }
+  ];
+  var BAKE = 2;
+  var MARKET = 3;
+  var nav = { icon: -1, item: -1 };
+  var itemLabel = (item, game) => typeof item.label === "function" ? item.label(game) : item.label;
+  var sowArmed = false;
+  function buttonHints(game) {
+    if (game.bake) return { A: "", B: "Teraz!", C: "" };
+    if (PICKERS[game.view]) return { A: "Dalej", B: PICKERS[game.view].verb, C: "Wróć" };
+    if (game.view === "graft") return { A: "Nie teraz", B: "Przyjmij", C: "Nie teraz" };
+    if (game.view === "recipe") return { A: "Wróć", B: "Piecz", C: "Wróć" };
+    if (game.view) {
+      const sow = game.view === "grain" && grainReady(game.state);
+      return { A: "Wróć", B: sow ? sowArmed ? "Na pewno?" : "Zasiej" : "Wróć", C: "Wróć" };
+    }
+    if (nav.item >= 0) return { A: "Dalej", B: "Wybierz", C: "Wstecz" };
+    if (nav.icon >= 0) return { A: "Dalej", B: "Otwórz", C: "Wstecz" };
+    return { A: "Opieka", B: "Wypiek", C: "Targ" };
+  }
+  function pressInView(button, game) {
+    const picker = PICKERS[game.view];
+    if (picker && button !== "C") {
+      if (button === "A") game.cursor = (game.cursor + 1) % picker.count(game);
+      else {
+        act((state) => picker.action(state, game.cursor), picker.sound)(game);
+        game.cursor = Math.min(game.cursor, Math.max(0, picker.count(game) - 1));
+        if (picker.count(game) === 0) game.view = null;
+      }
+      return;
+    }
+    if (button === "B" && game.view === "graft") act((state) => acceptGraft(state, game.graft), "gift")(game);
+    if (button === "B" && game.view === "recipe") {
+      const reason = whyNotBake(game.state, game.recipe);
+      if (reason) game.toast(reason, false);
+      else game.startBake(game.recipe);
+      return;
+    }
+    if (button === "B" && game.view === "grain" && grainReady(game.state)) {
+      if (!sowArmed) {
+        sowArmed = true;
+        return;
+      }
+      act(sowGrain, "gift")(game);
+    }
+    sowArmed = false;
+    game.view = null;
+    game.graft = null;
+  }
+  function press(button, game) {
+    if (game.view) {
+      pressInView(button, game);
+      return;
+    }
+    const open = nav.item >= 0;
+    if (button === "A") {
+      if (open) nav.item = (nav.item + 1) % MENU[nav.icon].items.length;
+      else nav.icon = (nav.icon + 1) % MENU.length;
+    } else if (button === "B") {
+      if (open) {
+        MENU[nav.icon].items[nav.item].run(game);
+      } else {
+        if (nav.icon < 0) nav.icon = BAKE;
+        nav.item = 0;
+      }
+    } else if (open) nav.item = -1;
+    else nav.icon = nav.icon < 0 ? MARKET : -1;
+  }
+
+  // js/minigame.js
+  var STEPS = [
+    { title: "Para!", sweep: 2800 },
+    { title: "Obróć!", sweep: 2400 },
+    { title: "Wyjmij!", sweep: 2100 }
+  ];
+  var INTRO = 1e3;
+  var OUTRO = 900;
+  function newStep(bake2, now) {
+    bake2.phase = "intro";
+    bake2.since = now;
+    bake2.pos = 0;
+    bake2.center = 0.45 + bake2.random() * 0.35;
+  }
+  function createBake(id, ease, now, random = Math.random) {
+    const bake2 = { id, step: 0, scores: [], good: 0.1 * ease, perfect: 0.035 * ease, last: now, random, done: false };
+    newStep(bake2, now);
+    return bake2;
+  }
+  function score(bake2, now, pressed) {
+    const off = bake2.pos - bake2.center;
+    const dist = Math.abs(off);
+    const grade = !pressed ? "miss" : dist <= bake2.perfect ? "perfect" : dist <= bake2.good ? "good" : "miss";
+    bake2.scores.push({ grade, late: off > 0 });
+    bake2.phase = "outro";
+    bake2.since = now;
+  }
+  function tickBake(bake2, now) {
+    if (now - bake2.last > 1e3) bake2.since += now - bake2.last;
+    bake2.last = now;
+    const t = now - bake2.since;
+    if (bake2.phase === "intro" && t >= INTRO) {
+      bake2.phase = "run";
+      bake2.since += INTRO;
+    }
+    if (bake2.phase === "run") {
+      bake2.pos = Math.min(1, (now - bake2.since) / STEPS[bake2.step].sweep);
+      if (bake2.pos >= 1) score(bake2, now, false);
+    } else if (bake2.phase === "outro" && t >= OUTRO) {
+      if (bake2.step === STEPS.length - 1) bake2.done = true;
+      else {
+        bake2.step += 1;
+        newStep(bake2, now);
+      }
+    }
+  }
+  function hitBake(bake2, now) {
+    tickBake(bake2, now);
+    if (bake2.phase !== "run") return null;
+    score(bake2, now, true);
+    return bake2.scores.at(-1).grade;
+  }
+  function bakeText(bake2) {
+    if (bake2.phase === "intro") return "Uwaga...";
+    if (bake2.phase === "run") return "Naciśnij B w polu";
+    const { grade, late } = bake2.scores.at(-1);
+    return { perfect: "Idealnie!", good: "Dobrze!", miss: late ? "Za późno" : "Za wcześnie" }[grade];
+  }
+
+  // js/lcd.js
+  var canvas = document.getElementById("lcd");
+  var ctx = canvas.getContext("2d");
+  var SCENE_Y = LCD.topBar;
+  var BOTTOM_Y = LCD.topBar + LCD.scene;
+  var JAR = "lcd_sourdough_32x32_4f";
+  var JAR_STATES = "lcd_sourdough_states_32x32_4f";
+  var JAR_LOOPS = {
+    calm: [JAR, [0, 0, 1, 1, 0, 0, 0, 3]],
+    peak: [JAR, [1, 2, 2, 1, 2, 2]],
+    hungry: [JAR_STATES, [0]],
+    sour: [JAR_STATES, [1]],
+    dirty: [JAR_STATES, [2]],
+    sleep: [JAR_STATES, [3]]
+  };
+  var JAR_X = 87;
+  function fitScreen() {
+    const box = canvas.parentElement;
+    const room = Math.min(box.clientWidth - 16, Math.max(192, window.innerHeight * (document.body.classList.contains("coaching") ? 0.4 : 0.5)) * LCD.width / LCD.height);
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.max(1, Math.floor(room * dpr / LCD.width)) / dpr;
+    canvas.style.width = `${LCD.width * scale}px`;
+    canvas.style.height = `${LCD.height * scale}px`;
+  }
+  function formatTime(ms) {
+    const minutes = Math.floor(ms / 6e4);
+    if (minutes < 60) return `${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    return hours < 48 ? `${hours} h ${minutes % 60} min` : `${Math.floor(hours / 24)} dni`;
+  }
+  function rect(color, x, y, w, h) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  function drawTopBar([bg, , ink], title) {
+    const clock = (/* @__PURE__ */ new Date()).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+    rect(bg, 0, 0, LCD.width, LCD.topBar);
+    rect(ink, 0, LCD.topBar - 1, LCD.width, 1);
+    if (title) drawText(ctx, title, 3, 4, ink);
+    drawText(ctx, clock, LCD.width - 3 - textWidth(clock), 4, ink);
+  }
+  function drawPurse([, , ink], palette, state) {
+    drawSprite(ctx, "lcd_status_12x12_4f", 0, 2, 1, palette);
+    drawText(ctx, String(state.coins), 16, 4, ink);
+    drawSprite(ctx, "lcd_status_12x12_4f", 1, 45, 1, palette);
+    drawText(ctx, String(fuelTotal(state)), 60, 4, ink);
+  }
+  function drawScene([, , ink], palette, state, tick) {
+    const mood = status(state);
+    const [sheet, loop] = JAR_LOOPS[mood];
+    const blink = tick % 4 < 3;
+    drawSprite(ctx, "lcd_bg_kitchen_128x64_1f", 0, 0, SCENE_Y, palette);
+    drawSprite(ctx, "lcd_stove_40x60_2f", isBurning(state) ? 1 : 0, 2, BOTTOM_Y - 63, palette);
+    drawSprite(ctx, sheet, loop[tick % loop.length], JAR_X, BOTTOM_Y - 34, palette);
+    if (state.stove.soot >= BALANCE.sootWarning && blink) drawSprite(ctx, "lcd_status_12x12_4f", 2, 46, BOTTOM_Y - 15, palette);
+    if (needsCare(state) && blink) drawSprite(ctx, "lcd_status_12x12_4f", 3, JAR_X - 14, BOTTOM_Y - 28, palette);
+    if (mood === "sleep") {
+      const n = Math.floor(tick / 2) % 4;
+      for (let i = 0; i < n; i++) drawText(ctx, "z", JAR_X - 6 - i * 6, BOTTOM_Y - 24 - i * 6, ink);
+    }
+  }
+  var LIST_ROWS = 5;
+  function drawArrow(bg, ink, y, dir) {
+    rect(bg, 114, y - 2, 11, 9);
+    for (let i = 0; i < 4; i++) rect(ink, 116 + i, dir > 0 ? y + i : y + 4 - i, 7 - 2 * i, 1);
+  }
+  function drawList([bg, , ink], items, selected) {
+    rect(bg, 0, SCENE_Y, LCD.width, LCD.scene);
+    const first = Math.max(0, selected - (LIST_ROWS - 1));
+    items.slice(first, first + LIST_ROWS).forEach((item, i) => {
+      const y = SCENE_Y + 1 + i * 12;
+      const active = first + i === selected;
+      if (active) rect(ink, 2, y, LCD.width - 4, 13);
+      const [label, value] = Array.isArray(item) ? item : [item];
+      drawText(ctx, label, 7, y + 3, active ? bg : ink);
+      if (value) drawText(ctx, value, 110 - textWidth(value), y + 3, active ? bg : ink);
+    });
+    if (first > 0) drawArrow(bg, ink, SCENE_Y + 4, -1);
+    if (first + LIST_ROWS < items.length) drawArrow(bg, ink, SCENE_Y + 55, 1);
+  }
+  var VIEWS = {
+    sourdough: ({ state: s }) => ({
+      title: STATUS[status(s)].name,
+      rows: [
+        ["Wigor", s.sourdough.vigor],
+        ["Kwasowość", s.sourdough.acidity],
+        ["Woda", s.sourdough.hydration],
+        ["Czystość", s.sourdough.purity],
+        advice(s)
+      ]
+    }),
+    stove: ({ state: s }) => ({
+      title: isBurning(s) ? "Piec grzeje" : "Piec wygasł",
+      rows: [
+        ["Temperatura", `${Math.round(s.stove.temp)}°C`],
+        ["Ogień jeszcze", isBurning(s) ? formatTime(Math.ceil(s.stove.burnMin) * 6e4) : "nie płonie"],
+        ["Sadza", s.stove.soot],
+        s.stove.soot >= BALANCE.sootWarning ? "Pora usunąć sadzę" : "Komin ma dobry ciąg"
+      ]
+    }),
+    grain: ({ state: s }) => ({
+      title: "Dziedzictwo",
+      rows: [
+        ["Ziarna", `${s.grains} z ${BALANCE.maxGrains}`],
+        ["Wolniejszy głód", `${Math.round(s.grains * BALANCE.grainBonus * 100)}%`],
+        ["Dojrzałość", s.maturity / BALANCE.grainPeakHours * 100],
+        ...grainReady(s) ? ["B: zasiej i zacznij", "nowy zakwas"] : ["Rośnie, gdy zakwas", "jest w szczycie"]
+      ]
+    }),
+    recipe: ({ state: s, recipe: id }) => {
+      const r = RECIPES[id];
+      const parts = Object.entries(r.needs).map(([key, n]) => `${INGREDIENTS[key]} ${n}/${s.stock[key]}`);
+      const heat = heatCheck(s, id);
+      return {
+        title: r.name,
+        rows: [
+          parts.slice(0, 2).join("  ") || "Resztki i okruszki",
+          ...parts.length > 2 ? [parts[2]] : [],
+          ["Potrzeba", `${r.temp[0]}-${r.temp[1]}°C`],
+          ["W piecu", `${Math.round(s.stove.temp)}°C`],
+          whyNotBake(s, id) ?? (heat < 0 ? "Trochę za chłodno" : heat > 0 ? "Trochę za gorąco" : "Można piec!")
+        ]
+      };
+    },
+    sell: ({ state: s, cursor }) => {
+      const loaf = s.shelf[cursor];
+      return {
+        title: `Szelągi: ${s.coins}`,
+        frame: RECIPES[loaf.r].frame,
+        rows: [`Cena: ${loafPrice(s, loaf)}`, `Jakość ${loaf.q}%`, `Sztuka ${cursor + 1}/${s.shelf.length}`],
+        footer: RECIPES[loaf.r].name
+      };
+    },
+    buy: ({ state: s }) => ({
+      title: `Szelągi: ${s.coins}`,
+      list: GOODS.map((g) => [`${g.name} (${s.stock[g.id]})`, String(g.price)])
+    }),
+    barter: ({ state: s, cursor }) => {
+      const offer = barterOffers(s.market.day)[cursor];
+      const done2 = s.market.bartered.includes(cursor);
+      return {
+        title: `Sąsiad ${cursor + 1} z 3`,
+        rows: [
+          ["Daj", RECIPES[offer.bread].name],
+          ["Jakość od", `${offer.minQuality}%`],
+          ["Weź", `${offer.count}x ${offer.goodName}`],
+          done2 ? "Już wymienione" : barterLoaf(s, offer) < 0 ? "Nie masz takiego" : "Masz taki bochenek!"
+        ]
+      };
+    },
+    demand: ({ state: s }) => ({
+      title: "Popyt dnia",
+      rows: Object.entries(demand(s.market.day)).map(([id, d]) => [RECIPES[id].name, `${d > 0 ? "+" : ""}${d}%`])
+    }),
+    graft: ({ graft }) => {
+      const gift = graftGift(graft);
+      return {
+        title: "Szczepka!",
+        rows: [
+          "Prezent od znajomego",
+          ["Wigor", `+${gift.vigor}`],
+          ["Czystość", `+${gift.purity}`],
+          ["Mąka", `+${gift.flour}`],
+          ["Dojrzałość", `+${gift.hours} h`]
+        ]
+      };
+    },
+    shelf: ({ state: s }) => ({
+      title: `Półka ${s.shelf.length}/${SHELF_SIZE}`,
+      rows: Object.entries(RECIPES).map(([id, r]) => [r.name, String(s.shelf.filter((b) => b.r === id).length)])
+    }),
+    loaf: ({ loaf }) => ({
+      title: RECIPES[loaf.recipe].name,
+      frame: RECIPES[loaf.recipe].frame,
+      rows: [
+        `Jakość ${loaf.quality}%`,
+        ...loaf.flaws.length ? loaf.flaws.slice(0, 3).map((f) => FLAWS[f]) : ["Bez skazy!"]
+      ]
+    }),
+    welcome: ({ state: s, away }) => ({
+      title: "Witaj!",
+      rows: [
+        ["Bez Ciebie", formatTime(away)],
+        ["Zakwas", STATUS[status(s)].name],
+        ["Piec", isBurning(s) ? "grzeje" : "wygasł"],
+        advice(s)
+      ]
+    })
+  };
+  function drawView([bg, mid, ink], rows) {
+    rect(bg, 0, SCENE_Y, LCD.width, LCD.scene);
+    rows.forEach((row, i) => {
+      const y = SCENE_Y + 4 + i * 12;
+      if (typeof row === "string") {
+        drawText(ctx, row, 4, y, ink);
+        return;
+      }
+      const [name, value] = row;
+      drawText(ctx, name, 4, y, ink);
+      if (typeof value === "string") {
+        drawText(ctx, value, LCD.width - 4 - textWidth(value), y, ink);
+        return;
+      }
+      rect(ink, 66, y, 58, 7);
+      rect(mid, 67, y + 1, 56, 5);
+      rect(ink, 67, y + 1, Math.round(56 * value / 100), 5);
+    });
+  }
+  function drawLoaf([bg, , ink], palette, view) {
+    rect(bg, 0, SCENE_Y, LCD.width, LCD.scene);
+    drawSprite(ctx, "lcd_bread_44x36_5f", view.frame, 5, SCENE_Y + (view.footer ? 8 : 12), palette);
+    view.rows.forEach((row, i) => drawText(ctx, row, 54, SCENE_Y + 10 + i * 13, ink));
+    if (view.footer) drawText(ctx, view.footer, 5, SCENE_Y + 52, ink);
+  }
+  function drawBake([bg, mid, ink], palette, bake2) {
+    const x0 = 8;
+    const w = LCD.width - 16;
+    const y = SCENE_Y + 40;
+    const at = (v) => x0 + Math.round(v * w);
+    rect(bg, 0, SCENE_Y, LCD.width, LCD.scene);
+    drawSprite(ctx, "lcd_bake_16x16_3f", bake2.step, 13, SCENE_Y + 13, palette);
+    drawSprite(ctx, "lcd_bread_44x36_5f", RECIPES[bake2.id].frame, 42, SCENE_Y + 1, palette);
+    STEPS.forEach((_, i) => {
+      const grade = bake2.scores[i]?.grade;
+      rect(ink, 92 + i * 10, SCENE_Y + 17, 8, 8);
+      if (grade !== "perfect") rect(grade === "good" ? mid : bg, 93 + i * 10, SCENE_Y + 18, 6, 6);
+      if (grade === "miss") for (let d = 1; d < 7; d++) {
+        rect(ink, 92 + i * 10 + d, SCENE_Y + 17 + d, 1, 1);
+        rect(ink, 99 + i * 10 - d, SCENE_Y + 17 + d, 1, 1);
+      }
+    });
+    rect(ink, x0 - 1, y, w + 2, 11);
+    rect(bg, x0, y + 1, w, 9);
+    const zone = (half, color) => rect(color, at(bake2.center - half), y + 1, at(bake2.center + half) - at(bake2.center - half), 9);
+    zone(bake2.good, mid);
+    zone(bake2.perfect, ink);
+    rect(bg, at(bake2.pos) - 2, y - 3, 5, 17);
+    rect(ink, at(bake2.pos) - 1, y - 3, 3, 17);
+    const text = bakeText(bake2);
+    drawText(ctx, text, Math.floor((LCD.width - textWidth(text)) / 2), SCENE_Y + 54, ink);
+  }
+  function drawBottomBar([bg, , ink], palette) {
+    rect(bg, 0, BOTTOM_Y, LCD.width, LCD.bottomBar);
+    MENU.forEach((_, i) => {
+      const x = 1 + i * 22;
+      const active = i === nav.icon;
+      if (active) rect(ink, x, BOTTOM_Y, 16, 16);
+      drawSprite(ctx, "lcd_menu_16x16_6f", i, x, BOTTOM_Y, palette, active);
+    });
+  }
+  function drawToast([bg, , ink], text) {
+    const w = Math.min(LCD.width - 4, textWidth(text) + 14);
+    const x = Math.floor((LCD.width - w) / 2);
+    rect(ink, x, 36, w, 24);
+    rect(bg, x + 1, 37, w - 2, 22);
+    drawText(ctx, text, x + 7, 45, ink);
+  }
+  function render(game, tick) {
+    const { state } = game;
+    const palette = state.settings.palette;
+    const { tones } = PALETTES[palette];
+    const view = game.view ? VIEWS[game.view](game) : null;
+    const home = !view && !game.bake && nav.icon < 0;
+    const purse = home && tick % 20 >= 12;
+    const title = game.bake ? STEPS[game.bake.step].title : view?.title ?? (home ? STATUS[status(state)].name : MENU[nav.icon].name);
+    drawTopBar(tones, purse ? "" : title);
+    if (purse) drawPurse(tones, palette, state);
+    if (game.bake) drawBake(tones, palette, game.bake);
+    else if (view?.frame !== void 0) drawLoaf(tones, palette, view);
+    else if (view?.list) drawList(tones, view.list, game.cursor);
+    else if (view) drawView(tones, view.rows);
+    else if (nav.item >= 0) drawList(tones, MENU[nav.icon].items.map((item) => itemLabel(item, game)), nav.item);
+    else drawScene(tones, palette, state, tick);
+    drawBottomBar(tones, palette);
+    if (game.message) drawToast(tones, game.message);
+    const rows = (view?.list ? [view.list[game.cursor]] : view?.rows)?.map((r) => Array.isArray(r) ? `${r[0]} ${typeof r[1] === "number" ? Math.round(r[1]) : r[1]}` : r).join(", ");
+    const detail = game.message || game.bake && bakeText(game.bake) || rows || (nav.item >= 0 ? itemLabel(MENU[nav.icon].items[nav.item], game) : "");
+    canvas.setAttribute("aria-label", detail ? `${title}: ${detail}` : title);
+  }
+
+  // js/input.js
+  var KEYS = { a: "A", b: "B", c: "C", arrowleft: "A", enter: "B", arrowright: "C" };
+  function initInput(onPress) {
+    const buttons = [...document.querySelectorAll("[data-btn]")];
+    for (const el2 of buttons) {
+      const up = () => el2.classList.remove("down");
+      el2.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        el2.classList.add("down");
+        onPress(el2.dataset.btn);
+      });
+      for (const type of ["pointerup", "pointercancel", "pointerleave"]) el2.addEventListener(type, up);
+      el2.addEventListener("click", (e) => {
+        if (e.detail === 0) onPress(el2.dataset.btn);
+      });
+      el2.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+    window.addEventListener("keydown", (e) => {
+      if (document.querySelector("dialog[open]")) return;
+      const key = e.key.toLowerCase();
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !KEYS[key]) return;
+      if (key === "enter" && document.activeElement?.dataset?.btn) return;
+      onPress(KEYS[key]);
+    });
+    return (hints) => buttons.forEach((el2) => {
+      el2.querySelector("span").textContent = hints[el2.dataset.btn];
+    });
+  }
+
+  // js/sound.js
+  var VOLUME = 0.05;
+  var SOUNDS = {
+    next: [[1320, 25]],
+    select: [[1760, 40]],
+    back: [[880, 40]],
+    deny: [[330, 70], [0, 30], [262, 110]],
+    feed: [[660, 50], [880, 50], [660, 50], [990, 80]],
+    water: [[1200, 35], [900, 35], [1400, 35], [1e3, 60]],
+    clean: [[1500, 30], [0, 20], [1700, 30], [0, 20], [1900, 60]],
+    fire: [[200, 60], [300, 60], [450, 60], [600, 100]],
+    coin: [[1320, 50], [1980, 130]],
+    perfect: [[1568, 50], [2093, 110]],
+    good: [[1319, 90]],
+    miss: [[294, 130]],
+    bread: [[784, 90], [988, 90], [1175, 90], [1568, 220]],
+    flawed: [[784, 90], [988, 90], [880, 200]],
+    gift: [[1047, 80], [1319, 80], [1568, 80], [2093, 200]],
+    call: [[1760, 70], [0, 60], [1760, 70], [0, 60], [1760, 70]]
+  };
+  var ctx2 = null;
+  function unlockSound() {
+    try {
+      ctx2 ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx2.state !== "running") ctx2.resume().catch(() => {
+      });
+    } catch {
+      ctx2 = null;
+    }
+  }
+  function pauseSound() {
+    ctx2?.suspend().catch(() => {
+    });
+  }
+  function playSound(name) {
+    if (!ctx2 || !SOUNDS[name]) return;
+    let t = ctx2.currentTime + 5e-3;
+    for (const [hz, ms] of SOUNDS[name]) {
+      const end = t + ms / 1e3;
+      if (hz) {
+        const osc = ctx2.createOscillator();
+        const gain = ctx2.createGain();
+        osc.type = "square";
+        osc.frequency.value = hz;
+        gain.gain.setValueAtTime(VOLUME, t);
+        gain.gain.setValueAtTime(VOLUME, end - 8e-3);
+        gain.gain.linearRampToValueAtTime(0, end);
+        osc.connect(gain).connect(ctx2.destination);
+        osc.start(t);
+        osc.stop(end);
+      }
+      t = end;
+    }
+  }
+
+  // js/dialogs.js
+  var el = (id) => document.getElementById(id);
+  function graftLink(code) {
+    if (BOT_APP_LINK) return `${BOT_APP_LINK}?startapp=${code}`;
+    if (location.protocol === "https:" && !tg.inTelegram) return `${location.origin}${location.pathname}?szczepka=${code}`;
+    return "";
+  }
+  var incomingGraft = () => readGraft(tg.startParam ?? new URLSearchParams(location.search).get("szczepka"));
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    el("share").append(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+  function initDialogs() {
+    for (const button of document.querySelectorAll("[data-close]")) {
+      button.addEventListener("click", () => button.closest("dialog").close());
+    }
+  }
+  function openShare(state) {
+    const code = graftCode(state);
+    const link = graftLink(code);
+    const text = `Łap szczepkę mojego zakwasu z gry Piec i Okruszek! Kod: ${code}`;
+    const palette = state.settings.palette;
+    const ctx3 = el("share-jar").getContext("2d");
+    ctx3.fillStyle = PALETTES[palette].tones[0];
+    ctx3.fillRect(0, 0, 40, 40);
+    drawSprite(ctx3, "lcd_sourdough_32x32_4f", 2, 4, 4, palette);
+    el("share-code").textContent = code;
+    el("share-info").textContent = "Znajomy wpisuje ten kod w grze: Matka, Przyjmij szczepkę. Możesz go wysłać dowolnej liczbie osób.";
+    el("share-send").onclick = async () => {
+      if (tg.inTelegram && link && tg.shareLink(link, text)) return;
+      if (navigator.share) {
+        try {
+          await navigator.share(link ? { text, url: link } : { text });
+          return;
+        } catch (e) {
+          if (e.name === "AbortError") return;
+        }
+      }
+      el("share-copy").click();
+    };
+    el("share-copy").onclick = async () => {
+      const ok = await copy(link ? `${text} ${link}` : text);
+      el("share-info").textContent = ok ? "Skopiowane. Wklej to w wiadomości do znajomego." : "Nie udało się skopiować. Przepisz kod ręcznie.";
+    };
+    el("share").showModal();
+  }
+  function openCodeInput(state, onGraft) {
+    const input = el("code-input");
+    const error = el("code-error");
+    input.value = "";
+    error.textContent = "";
+    el("code-form").onsubmit = (e) => {
+      e.preventDefault();
+      const graft = readGraft(input.value);
+      const reason = whyNotGraft(state, graft);
+      if (reason) {
+        error.textContent = graft ? `${reason}.` : "To nie wygląda na kod szczepki. Sprawdź, czy jest cały.";
+        return;
+      }
+      el("code").close();
+      onGraft(graft);
+    };
+    el("code").showModal();
+  }
+
+  // js/coach.js
+  var [CARE, STOVE, BAKE2, MARKET2, MOTHER] = [0, 1, 2, 3, 4];
+  var AREAS = {
+    // [x, y, szerokość, wysokość] w pikselach LCD
+    jar: [84, 44, 38, 36],
+    top: [0, 0, 128, 16],
+    menu: [0, 80, 128, 16],
+    scene: [0, 0, 128, 80]
+  };
+  function route(game, icon, item) {
+    const section = MENU[icon].name;
+    if (game.view || nav.item >= 0 && nav.icon !== icon) return ["C", "Naciśnij C, żeby wrócić."];
+    if (nav.icon !== icon) return ["A", `Naciskaj A, aż na górze pojawi się ${section}.`];
+    if (nav.item < 0) return ["B", `Naciśnij B, żeby otworzyć ${section}.`];
+    if (nav.item !== item) return ["A", `Naciskaj A, aż podświetlisz: ${itemLabel(MENU[icon].items[item], game)}.`];
+    return ["B", "Naciśnij B."];
+  }
+  var cannotBake = (g) => whyNotBake(g.state, "rye") !== null;
+  var STEPS2 = [
+    { area: null, txt: "Cześć! Jestem Okruszek, żywy zakwas. Pokażę Ci, jak się mną opiekować i jak upiec pierwszy chleb." },
+    { area: "jar", txt: "To ja. Po minie poznasz, jak się czuję. Gdy obok miga wykrzyknik, czegoś potrzebuję." },
+    { area: "top", txt: "Tu przeczytasz, w jakim jestem stanie. Na zmianę zobaczysz też swoje szelągi i zapas opału." },
+    { area: "menu", txt: "To menu. Od lewej: Opieka, Piec, Wypiek, Targ, Matka i Ustawienia." },
+    { txt: "A przesuwa wybór, B zatwierdza, a C cofa. Zacznijmy od karmienia.", guide: (g) => route(g, CARE, 0), act: "feed" },
+    { area: "scene", txt: "Mniam! Karm mnie mniej więcej 3 razy dziennie, dolewaj wody i czyść słoik. Najlepszy chleb wychodzi, gdy jestem „W szczycie”." },
+    { txt: "Teraz rozpalimy w piecu. Wybierz suche drewno.", guide: (g) => route(g, STOVE, 0), act: "fire", after: (g) => {
+      if (!g.state.tutorialDone) g.state.stove.temp = 200;
+    } },
+    { area: "scene", txt: "Płonie! Zwykle piec nagrzewa się kilka minut, ale tym razem dmuchnąłem w ogień i już jest gorący.", skip: (g) => g.state.tutorialDone },
+    { txt: "Czas na chleb. Otwórz przepis na Prosty Żytni.", guide: (g) => route(g, BAKE2, 0), until: (g) => g.view === "recipe", skip: cannotBake },
+    { area: "scene", txt: "Tu widzisz, ile składników potrzeba i ile ich masz oraz jaka temperatura jest najlepsza. Każdy przepis lubi inną.", skip: cannotBake },
+    { area: "scene", txt: "Zaraz po pasku pojedzie kreska. Naciśnij B, gdy wejdzie w zaznaczone pole. Zrobisz to 3 razy: para, obrót, wyjęcie.", skip: cannotBake },
+    { txt: "Gotowe? Zaczynamy pieczenie!", guide: (g) => g.view === "recipe" ? ["B", "Naciśnij B i patrz na pasek."] : route(g, BAKE2, 0), until: (g) => Boolean(g.bake), skip: cannotBake },
+    { hidden: true, until: (g) => !g.bake, skip: (g) => !g.bake },
+    { area: "scene", txt: "Twój chleb! Im wyższa jakość i mniej skaz, tym więcej za niego dostaniesz.", skip: (g) => g.view !== "loaf" },
+    { txt: "Zanieśmy chleb na targ i sprzedajmy.", guide: (g) => g.view === "sell" ? ["B", "Naciśnij B, żeby sprzedać."] : route(g, MARKET2, 0), act: "coin", skip: (g) => !g.state.shelf.length },
+    { txt: "Za szelągi kupisz mąkę, dodatki i opał.", guide: (g) => route(g, MARKET2, 1), until: (g) => g.view === "buy" },
+    { area: "scene", txt: "A przewija towary, B kupuje. Na targu możesz też wymieniać się z sąsiadem i sprawdzić, który chleb jest dziś najdroższy." },
+    { txt: "Ostatni przystanek: Matka, czyli rodzina zakwasu.", guide: (g) => route(g, MOTHER, 0), until: () => nav.icon === MOTHER && nav.item >= 0 },
+    { area: "scene", txt: "Tu wyślesz szczepkę znajomemu i przyjmiesz jego prezent. A po kilku dniach dobrej opieki zdobędziesz Ziarno Dziedzictwa, stałą premię." },
+    { area: null, last: true, txt: "To wszystko! Gdy Cię nie ma, zasypiam i spokojnie czekam, nic mi się nie stanie. Samouczek powtórzysz w Ustawieniach. Smacznego!" }
+  ];
+  function createCoach(game, { onChange, onSound }) {
+    let root = null;
+    let parts = null;
+    let index = -1;
+    let tried = null;
+    let pending = null;
+    const $ = (s) => root.querySelector(s);
+    const step2 = () => STEPS2[index];
+    function build() {
+      root = document.createElement("div");
+      root.id = "coach";
+      root.innerHTML = `<i class="ch-b"></i><i class="ch-b"></i><i class="ch-b"></i><i class="ch-b"></i><i class="ch-ring"></i>
+      <div class="ch-tip" role="dialog" aria-live="polite"><i class="ch-arrow"></i><div class="ch-step"></div><p class="ch-txt"></p><p class="ch-do"></p>
+      <div class="ch-btns"><button type="button" class="ch-skip">Pomiń samouczek</button><button type="button" class="ch-next"></button></div></div>`;
+      document.body.append(root);
+      parts = { blocks: [...root.querySelectorAll(".ch-b")], ring: $(".ch-ring"), tip: $(".ch-tip"), arrow: $(".ch-arrow"), step: $(".ch-step"), txt: $(".ch-txt"), hint: $(".ch-do"), skip: $(".ch-skip"), next: $(".ch-next") };
+      parts.next.addEventListener("click", () => {
+        onSound("select");
+        if (step2().last) stop();
+        else go(index + 1);
+      });
+      parts.skip.addEventListener("click", () => {
+        onSound("back");
+        stop();
+      });
+      document.body.classList.add("coaching");
+      window.dispatchEvent(new Event("resize"));
+    }
+    function targetRect(s) {
+      if (s.guide) return document.querySelector(`[data-btn="${s.guide(game)[0]}"] b`).getBoundingClientRect();
+      if (!s.area) return null;
+      const r = document.getElementById("lcd").getBoundingClientRect();
+      const k = r.width / LCD.width;
+      const [x, y, w, h] = AREAS[s.area];
+      return new DOMRect(r.left + x * k, r.top + y * k, w * k, h * k);
+    }
+    const box = (el2, x, y, w, h) => {
+      el2.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`;
+    };
+    function place() {
+      const s = step2();
+      if (!root || !s) return;
+      root.hidden = Boolean(s.hidden);
+      if (s.hidden) return;
+      document.body.classList.toggle("coach-guide", Boolean(s.guide));
+      parts.hint.textContent = s.guide ? s.guide(game)[1] : "";
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const width = Math.min(340, W - 24);
+      parts.tip.style.width = `${width}px`;
+      const th = parts.tip.offsetHeight;
+      const rect2 = targetRect(s);
+      const [top, bottom, left, right] = parts.blocks;
+      parts.ring.hidden = !rect2;
+      parts.arrow.hidden = true;
+      if (!rect2) {
+        box(top, 0, 0, W, H);
+        for (const b of [bottom, left, right]) box(b, 0, 0, 0, 0);
+        parts.tip.style.left = `${(W - width) / 2}px`;
+        parts.tip.style.top = `${Math.max(12, (H - th) / 2)}px`;
+        return;
+      }
+      const pad = 6;
+      const x = Math.max(0, rect2.left - pad);
+      const y = Math.max(0, rect2.top - pad);
+      const w = Math.min(W, rect2.right + pad) - x;
+      const h = Math.min(H, rect2.bottom + pad) - y;
+      box(parts.ring, x, y, w, h);
+      parts.ring.classList.toggle("round", Boolean(s.guide));
+      box(top, 0, 0, W, y);
+      box(bottom, 0, y + h, W, H - y - h);
+      box(left, 0, y, x, h);
+      box(right, x + w, y, W - x - w, h);
+      const under = document.querySelector(".device").getBoundingClientRect().bottom + 14;
+      const fits = under + th <= H - 8;
+      const tight = H - th - 8 >= y + h + 4;
+      parts.tip.style.top = `${fits ? under : tight ? H - th - 8 : 8}px`;
+      parts.tip.style.left = `${(W - width) / 2}px`;
+      if (s.guide && fits) {
+        parts.arrow.hidden = false;
+        parts.arrow.style.left = `${Math.min(Math.max(16, x + w / 2 - (W - width) / 2 - 9), width - 34)}px`;
+      }
+    }
+    function go(i) {
+      clearTimeout(pending);
+      pending = null;
+      tried = null;
+      while (i < STEPS2.length && STEPS2[i].skip?.(game)) i += 1;
+      if (i >= STEPS2.length) {
+        stop();
+        return;
+      }
+      index = i;
+      const s = step2();
+      parts.step.textContent = `Krok ${i + 1} z ${STEPS2.length}`;
+      parts.txt.textContent = s.txt ?? "";
+      parts.next.hidden = Boolean(s.guide);
+      parts.next.textContent = s.last ? "Gotowe" : "Dalej";
+      parts.skip.hidden = Boolean(s.last);
+      place();
+    }
+    function stop() {
+      clearTimeout(pending);
+      root?.remove();
+      root = null;
+      index = -1;
+      document.body.classList.remove("coaching", "coach-guide");
+      window.dispatchEvent(new Event("resize"));
+      game.state.tutorialDone = true;
+      game.view = null;
+      nav.icon = -1;
+      nav.item = -1;
+      game.save();
+      onChange();
+    }
+    window.addEventListener("resize", place);
+    return {
+      get active() {
+        return root !== null;
+      },
+      start() {
+        root?.remove();
+        game.view = null;
+        nav.icon = -1;
+        nav.item = -1;
+        build();
+        go(0);
+        onChange();
+      },
+      // Podczas kroku działa tylko podświetlony przycisk (także z klawiatury).
+      allows(button) {
+        if (!root || step2().hidden) return true;
+        return !pending && Boolean(step2().guide) && step2().guide(game)[0] === button;
+      },
+      noteAct(name) {
+        tried = name;
+      },
+      // Wołane po każdym rysowaniu: sprawdza, czy gracz wykonał krok.
+      update() {
+        if (!root) return;
+        const s = step2();
+        const finished = s.act ? tried === s.act : s.until?.(game);
+        if (finished && !pending) {
+          s.after?.(game);
+          if (game.bake || s.hidden) go(index + 1);
+          else pending = setTimeout(() => go(index + 1), 700);
+        }
+        if (!pending) place();
+      }
+    };
+  }
+
+  // js/main.js
+  var FRAME_MS = 400;
+  var TOAST_MS = 1800;
+  var AUTOSAVE_MS = 6e4;
+  var WELCOME_AFTER = 10 * 6e4;
+  var PRESS_SOUND = { A: "next", B: "select", C: "back" };
+  var HAPTIC = { A: "select", B: "medium", C: "light" };
+  async function boot() {
+    await Promise.all([loadAssets(), initTelegram()]);
+    const { save, cloud } = await loadSave();
+    const state = hydrate(save);
+    if (!PALETTES[state.settings.palette]) state.settings.palette = "egg";
+    let tick = 0;
+    let toastTimer = null;
+    let setHints = () => {
+    };
+    const game = {
+      state,
+      message: "",
+      sound: null,
+      // dźwięk wybrany przez ostatnią czynność
+      view: null,
+      // otwarta strona informacyjna albo null
+      cursor: 0,
+      // zaznaczenie na stronach targu
+      graft: null,
+      // szczepka czekająca na przyjęcie
+      away: 0,
+      recipe: null,
+      // przepis otwarty na stronie „recipe”
+      bake: null,
+      // trwająca minigra
+      loaf: null,
+      // ostatnio upieczony bochenek
+      saveInfo: null,
+      save() {
+        sync();
+        return saveState(state);
+      },
+      onAct(name) {
+        coach.noteAct(name);
+      },
+      startTutorial() {
+        coach.start();
+      },
+      shareGraft() {
+        openShare(state);
+      },
+      enterGraft() {
+        openCodeInput(state, (graft) => {
+          game.graft = graft;
+          game.view = "graft";
+          draw();
+        });
+      },
+      startBake(id) {
+        const ease = (heatCheck(state, id) === 0 ? 1.2 : 0.8) * (status(state) === "peak" ? 1.2 : 1);
+        game.view = null;
+        game.bake = createBake(id, ease, performance.now());
+        requestAnimationFrame(bakeFrame);
+      },
+      toast(text, ok = true) {
+        game.message = text;
+        if (!ok) game.sound = "deny";
+        if (!ok && state.settings.vibration) tg.haptic("warning");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          game.message = "";
+          draw();
+        }, TOAST_MS);
+      }
+    };
+    const draw = () => {
+      render(game, tick);
+      setHints(buttonHints(game));
+      coach.update();
+    };
+    const coach = createCoach(game, { onChange: () => draw(), onSound: (name) => {
+      unlockSound();
+      play(name);
+    } });
+    const play = (name) => {
+      if (state.settings.sound) playSound(name);
+    };
+    function bakeFrame(now) {
+      if (!game.bake) return;
+      tickBake(game.bake, now);
+      if (game.bake.done) {
+        sync();
+        game.loaf = finishBaking(state, game.bake.id, game.bake.scores);
+        game.bake = null;
+        game.view = "loaf";
+        game.save();
+        play(game.loaf.flaws.length ? "flawed" : "bread");
+        if (state.settings.vibration) tg.haptic(game.loaf.flaws.length ? "warning" : "success");
+      } else requestAnimationFrame(bakeFrame);
+      draw();
+    }
+    function sync() {
+      const now = Date.now();
+      const elapsed = offlineMs(state, now);
+      advance(state, elapsed);
+      state.lastUpdate = now;
+      openMarket(state);
+    }
+    function welcomeBack(away) {
+      if (away < WELCOME_AFTER || game.bake || coach.active || document.querySelector("dialog[open]")) return;
+      game.away = away;
+      game.view = "welcome";
+    }
+    welcomeBack(save ? offlineMs(state) : 0);
+    state.launches += 1;
+    if (!state.motherId) state.motherId = newMotherId();
+    const saved = game.save();
+    if (cloud === "ok") game.saveInfo = { short: "chmura", long: "Zapis w Telegramie" };
+    else if (saved) game.saveInfo = { short: "telefon", long: "Zapis w urządzeniu" };
+    else game.saveInfo = { short: "brak", long: "Zapis zablokowany" };
+    const incoming = incomingGraft();
+    if (incoming && !whyNotGraft(state, incoming)) {
+      game.graft = incoming;
+      game.view = "graft";
+    }
+    initDialogs();
+    setHints = initInput((button) => {
+      unlockSound();
+      if (!coach.allows(button)) return;
+      if (game.bake) {
+        if (button !== "B") return;
+        const grade = hitBake(game.bake, performance.now());
+        if (grade) play(grade);
+        if (grade && state.settings.vibration) tg.haptic(grade === "miss" ? "light" : "heavy");
+        draw();
+        return;
+      }
+      if (state.settings.vibration) tg.haptic(HAPTIC[button]);
+      if (game.message) {
+        clearTimeout(toastTimer);
+        game.message = "";
+        play("back");
+      } else {
+        game.sound = null;
+        press(button, game);
+        play(game.sound ?? PRESS_SOUND[button]);
+      }
+      draw();
+    });
+    let hiddenAt = null;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        game.save();
+        flushCloud();
+        pauseSound();
+      } else {
+        sync();
+        if (hiddenAt) welcomeBack(Date.now() - hiddenAt);
+        hiddenAt = null;
+        draw();
+      }
+    });
+    window.addEventListener("resize", fitScreen);
+    function startCoachWhenFree() {
+      if (!state.tutorialDone && !coach.active && !game.view && !game.bake) coach.start();
+    }
+    let cared = needsCare(state);
+    setInterval(() => {
+      tick += 1;
+      sync();
+      if (game.bake) return;
+      const calling = needsCare(state);
+      if (calling && !cared) play("call");
+      cared = calling;
+      draw();
+      startCoachWhenFree();
+    }, FRAME_MS);
+    setInterval(() => game.save(), AUTOSAVE_MS);
+    document.getElementById("boot").remove();
+    fitScreen();
+    draw();
+    startCoachWhenFree();
+  }
+  boot().catch((e) => {
+    console.error(e);
+    document.getElementById("boot").textContent = `Błąd startu: ${e.message}`;
+  });
+})();
+</script>
+</body>
+</html>
